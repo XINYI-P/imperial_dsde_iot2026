@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sip · Experiment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e9e8e3;
+    --card: #fbfbf9;
+    --ink: #1c1c1a;
+    --muted: #8a8983;
+    --track: #ecebe6;
+    --line: #e6e5df;
+    --ok: #2f9e55;
+    --r-lg: 30px;
+    --r-md: 22px;
+    --shadow: 0 1px 2px rgba(20, 20, 18, 0.04), 0 8px 24px rgba(20, 20, 18, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121211;
+      --card: #1d1d1b;
+      --ink: #f0efea;
+      --muted: #8f8e87;
+      --track: #2a2a27;
+      --line: #2a2a27;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 15px/1.4 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+  .muted { color: var(--muted); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 40px; }
+
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  .back {
+    display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--card); box-shadow: var(--shadow); color: var(--ink); text-decoration: none; font-size: 18px; margin-bottom: 16px;
+  }
+  .title small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 2px; }
+  .title h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }
+  .live { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--ok);
+          background: color-mix(in srgb, var(--ok) 12%, transparent); padding: 5px 11px; border-radius: 999px; }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: blink 1.6s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .live i { animation: none; } }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { background: var(--card); box-shadow: var(--shadow); border-radius: 999px; padding: 8px 14px; font-size: 13px; }
+  .chip b { font-weight: 500; }
+
+  .card { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 24px; }
+  .label { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0.02em; }
+
+  .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 18px; }
+  .stat { border-radius: var(--r-md); padding: 18px 20px; }
+  .stat .val { font-size: 28px; font-weight: 500; margin-top: 8px; line-height: 1; }
+  .stat .val span { font-size: 14px; color: var(--muted); margin-left: 2px; letter-spacing: 0; }
+  .stat.accent { background: linear-gradient(160deg, #f3c1ae, #d98c7e); color: #fff; }
+  .stat.accent .label, .stat.accent .val span { color: rgba(255, 255, 255, 0.85); }
+  @media (max-width: 960px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+  .chart-card { margin-bottom: 18px; }
+  .chart-box { position: relative; height: 380px; margin-top: 8px; }
+
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .ghost { border: 0; background: var(--track); color: var(--muted); font: inherit; font-size: 13px; font-weight: 500;
+           border-radius: 999px; padding: 8px 16px; text-decoration: none; cursor: pointer; }
+  .ghost:hover { color: var(--ink); }
+  .table-wrap { max-height: 520px; overflow: auto; margin: 12px -8px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { position: sticky; top: 0; background: var(--card); text-align: right; font-size: 12px; font-weight: 500;
+       color: var(--muted); padding: 8px 14px; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td { padding: 9px 14px; text-align: right; white-space: nowrap; border-top: 1px solid var(--line); }
+  tbody tr:hover td { background: var(--track); }
+  .empty { color: var(--muted); padding: 30px 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/" aria-label="Back to dashboard">&larr;</a>
+  <div class="top">
+    <div class="title"><small id="when">&nbsp;</small><h1 id="name">Experiment</h1></div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="stats">
+    <div class="card stat accent"><div class="label">Start</div><div class="val num" id="s-start">--</div></div>
+    <div class="card stat"><div class="label">End</div><div class="val num" id="s-end">--</div></div>
+    <div class="card stat"><div class="label">&rarr; 60&deg;</div><div class="val num" id="s-60">--</div></div>
+    <div class="card stat"><div class="label">&rarr; 45&deg;</div><div class="val num" id="s-45">--</div></div>
+    <div class="card stat"><div class="label">Length</div><div class="val num" id="s-len">--</div></div>
+    <div class="card stat"><div class="label">Samples</div><div class="val num" id="s-n">--</div></div>
+  </div>
+
+  <section class="card chart-card">
+    <div class="label">Cooling curve</div>
+    <div class="chart-box"><canvas id="chart"></canvas></div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <div class="label">Readings</div>
+      <a class="ghost" id="csv" href="#">CSV</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Elapsed</th><th>Water</th><th>Base (IR)</th><th>Sensor</th><th>Weight</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty" hidden>No readings in this experiment yet</div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const id = Number(new URLSearchParams(location.search).get("id"));
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+const css = getComputedStyle(document.documentElement);
+const muted = css.getPropertyValue("--muted").trim();
+const card = css.getPropertyValue("--card").trim();
+const THRESHOLDS = [60, 45];
+
+const dash = '<span class="muted">--</span>';
+const val = (v, unit, d = 1) => v == null ? "--" : `${v.toFixed(d)}<span>${unit}</span>`;
+const cell = (v, unit, d = 1) => v == null ? dash : v.toFixed(d) + unit;
+const clock = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const elapsed = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function hGradient(c, alpha) {
+  const { left, right } = c.chartArea;
+  const g = c.ctx.createLinearGradient(left, 0, right, 0);
+  g.addColorStop(0, `rgba(240,138,138,${alpha})`);
+  g.addColorStop(0.5, `rgba(197,139,214,${alpha})`);
+  g.addColorStop(1, `rgba(143,176,242,${alpha})`);
+  return g;
+}
+
+function hexToRgb(h) {
+  const n = parseInt(h.replace("#", ""), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(",");
+}
+
+const fadeFill = {
+  id: "fadeFill",
+  afterDatasetDraw(c, args) {
+    if (args.index !== 0 || !c.chartArea) return;
+    const { left, right, top, bottom } = c.chartArea, ctx = c.ctx, rgb = hexToRgb(card);
+    const g = ctx.createLinearGradient(0, top, 0, bottom);
+    g.addColorStop(0, `rgba(${rgb},0)`);
+    g.addColorStop(1, `rgba(${rgb},1)`);
+    ctx.save(); ctx.fillStyle = g; ctx.fillRect(left, top, right - left, bottom - top); ctx.restore();
+  },
+};
+
+const thresholdLines = {
+  id: "thresholdLines",
+  beforeDatasetsDraw(c) {
+    const y = c.scales.y, { left, right } = c.chartArea, ctx = c.ctx;
+    ctx.save();
+    ctx.setLineDash([4, 6]); ctx.lineWidth = 1; ctx.strokeStyle = muted; ctx.fillStyle = muted; ctx.font = "12px Inter, sans-serif";
+    for (const th of THRESHOLDS) {
+      if (th < y.min || th > y.max) continue;
+      const py = y.getPixelForValue(th);
+      ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke();
+      ctx.fillText(th + "°", right - 26, py - 6);
+    }
+    ctx.restore();
+  },
+};
+
+const hoverLine = {
+  id: "hoverLine",
+  afterDatasetsDraw(c) {
+    const a = c.tooltip && c.tooltip.getActiveElements();
+    if (!a || !a.length) return;
+    const { x, y } = a[0].element, { bottom } = c.chartArea, ctx = c.ctx;
+    ctx.save();
+    ctx.strokeStyle = dark ? "rgba(240,239,234,0.7)" : "rgba(28,28,26,0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, bottom); ctx.stroke();
+    ctx.restore();
+  },
+};
+
+const chart = !window.Chart ? null : new Chart(document.getElementById("chart"), {
+  type: "line",
+  data: { datasets: [
+    { data: [], borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, tension: 0.3, fill: "start", order: 2,
+      backgroundColor: c => c.chart.chartArea ? hGradient(c.chart, 0.32) : "transparent" },
+    { data: [], borderWidth: 3, pointRadius: 0, pointHoverRadius: 6, pointHoverBorderWidth: 3, tension: 0.3, fill: false, order: 1,
+      borderColor: c => c.chart.chartArea ? hGradient(c.chart, 1) : "#c58bd6",
+      pointHoverBackgroundColor: card, pointHoverBorderColor: "#c58bd6" },
+  ]},
+  options: {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 0 }, parsing: false,
+    interaction: { mode: "nearest", axis: "x", intersect: false },
+    layout: { padding: { top: 40 } },
+    scales: {
+      x: { type: "linear", min: 0, border: { display: false }, grid: { display: false },
+           ticks: { color: muted, padding: 10, maxRotation: 0, stepSize: 5, callback: v => v + " min" } },
+      y: { border: { display: false }, grid: { display: false }, grace: "10%",
+           ticks: { color: muted, padding: 10, maxTicksLimit: 6, callback: v => v + "°" } },
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        filter: i => i.datasetIndex === 1,
+        backgroundColor: "#111110", bodyColor: "#fff", titleColor: "#a9a8a2",
+        bodyFont: { size: 15, weight: "600" }, titleFont: { size: 11, weight: "400" },
+        padding: { x: 12, y: 7 }, cornerRadius: 14, displayColors: false, caretSize: 0, yAlign: "bottom",
+        callbacks: { title: i => elapsed(i[0].parsed.x * 60), label: c => c.parsed.y.toFixed(1) + "°" },
+      },
+    },
+  },
+  plugins: [fadeFill, thresholdLines, hoverLine],
+});
+
+let timer = null;
+
+async function load() {
+  const r = await fetch(`/api/experiments/${id}`);
+  if (!r.ok) {
+    document.getElementById("name").textContent = "Experiment not found";
+    clearInterval(timer);
+    return;
+  }
+  const e = await r.json();
+  document.title = `Sip · Experiment ${e.id}`;
+  document.getElementById("name").innerHTML = `Experiment ${e.id}` + (e.running ? ' <span class="live"><i></i>Recording</span>' : "");
+  const start = new Date(e.start_ts * 1000);
+  document.getElementById("when").textContent =
+    start.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }) + " · " +
+    start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
+    (e.end_ts ? " – " + new Date(e.end_ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
+  const chips = [
+    e.volume_ml != null ? `<b class="num">${e.volume_ml.toFixed(0)}</b> ml` : null,
+    e.lid ? "Lid on" : "No lid",
+    e.cup ? escapeHtml(e.cup) : null,
+    e.notes ? escapeHtml(e.notes) : null,
+  ].filter(Boolean);
+  document.getElementById("chips").innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join("");
+
+  document.getElementById("s-start").innerHTML = val(e.start_c, "°");
+  document.getElementById("s-end").innerHTML = val(e.end_c, "°");
+  document.getElementById("s-60").innerHTML = val(e.to_60_min, "min");
+  document.getElementById("s-45").innerHTML = val(e.to_45_min, "min");
+  document.getElementById("s-len").innerHTML = val(e.duration_min, "min");
+  document.getElementById("s-n").innerHTML = e.samples.toLocaleString();
+  document.getElementById("csv").href = `/api/experiments/${e.id}/readings.csv`;
+
+  const pts = e.readings.filter(p => p.water_c != null).map(p => ({ x: (p.t - e.start_ts) / 60, y: p.water_c }));
+  if (chart) {
+    chart.data.datasets[0].data = pts;
+    chart.data.datasets[1].data = pts;
+    const span = Math.max(5, e.duration_min);
+    chart.options.scales.x.max = span;
+    chart.options.scales.x.ticks.stepSize = span <= 15 ? 2 : span <= 45 ? 5 : span <= 120 ? 10 : 20;
+    chart.update();
+  }
+
+  document.getElementById("empty").hidden = e.readings.length > 0;
+  document.getElementById("rows").innerHTML = e.readings.map(p => `<tr>
+    <td class="num">${clock(p.t)}</td>
+    <td class="num">${elapsed(p.t - e.start_ts)}</td>
+    <td class="num">${cell(p.water_c, "°", 2)}</td>
+    <td class="num">${cell(p.ir_object_c, "°", 2)}</td>
+    <td class="num">${cell(p.ir_ambient_c, "°", 2)}</td>
+    <td class="num">${cell(p.weight_g, " g", 0)}</td>
+  </tr>`).join("");
+
+  if (!e.running) clearInterval(timer);
+}
+
+document.querySelector(".back").addEventListener("click", e => {
+  if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+    e.preventDefault();
+    history.back();
+  }
+});
+
+if (!id) {
+  document.getElementById("name").textContent = "Experiment not found";
+} else {
+  load();
+  timer = setInterval(load, 5000);
+}
+</script>
+</body>
+</html>

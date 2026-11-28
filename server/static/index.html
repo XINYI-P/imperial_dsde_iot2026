@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #e9e8e3;
+    --card: #fbfbf9;
+    --ink: #1c1c1a;
+    --muted: #8a8983;
+    --track: #ecebe6;
+    --line: #e6e5df;
+    --ok: #2f9e55;
+    --off: #c94a43;
+    --hero: #4f8a5b;
+    --r-lg: 30px;
+    --r-md: 22px;
+    --shadow: 0 1px 2px rgba(20, 20, 18, 0.04), 0 8px 24px rgba(20, 20, 18, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121211;
+      --card: #1d1d1b;
+      --ink: #f0efea;
+      --muted: #8f8e87;
+      --track: #2a2a27;
+      --line: #2a2a27;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 15px/1.4 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 40px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  .hello small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 2px; }
+  .hello h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+
+  .grid {
+    display: grid; gap: 18px;
+    grid-template-columns: 380px 1fr;
+    grid-template-areas: "hero chart" "tiles chart";
+  }
+  .card { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 24px; }
+  .label { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0.02em; }
+
+  .hero {
+    grid-area: hero; position: relative; overflow: hidden; color: #fff; min-height: 380px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background:
+      radial-gradient(110% 80% at 15% 0%, color-mix(in srgb, var(--hero) 35%, #fff) 0%, transparent 65%),
+      linear-gradient(165deg, color-mix(in srgb, var(--hero) 70%, #fff) 0%, var(--hero) 60%, color-mix(in srgb, var(--hero) 88%, #000) 100%);
+    transition: background 0.8s ease, filter 0.8s ease;
+  }
+  .hero.stale { filter: grayscale(1) opacity(0.75); }
+  .hero .label { position: absolute; top: 24px; left: 26px; color: rgba(255, 255, 255, 0.85); }
+  .ring { position: relative; width: 250px; height: 250px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .track { stroke: rgba(255, 255, 255, 0.18); }
+  .ring .bar { stroke: #fff; transition: stroke-dashoffset 0.8s ease; }
+  .ring .core {
+    position: absolute; inset: 34px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .temp { font-size: 58px; font-weight: 500; line-height: 1; }
+  .temp sup { font-size: 22px; font-weight: 400; vertical-align: top; position: relative; top: 6px; margin-left: 2px; opacity: 0.85; }
+  .core small { margin-top: 8px; font-size: 13px; opacity: 0.75; }
+
+  .tiles { grid-area: tiles; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .tile { border-radius: var(--r-md); padding: 20px 22px; }
+  .tile .val { font-size: 34px; font-weight: 500; margin-top: 10px; line-height: 1; }
+  .tile .val span { font-size: 15px; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+  .tile.na .val { color: var(--muted); }
+
+  .chart { grid-area: chart; display: flex; flex-direction: column; padding: 24px 24px 18px; }
+  .chart-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .seg { display: inline-flex; padding: 4px; gap: 2px; background: var(--track); border-radius: 999px; }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500;
+    padding: 7px 14px; border-radius: 999px; cursor: pointer; transition: background 0.2s, color 0.2s;
+  }
+  .seg button.active { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+  .chart-box { position: relative; flex: 1; min-height: 330px; }
+
+  .range { margin-top: 16px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; font-size: 13px; color: var(--muted); }
+  .range b { color: var(--ink); font-weight: 500; }
+  .range-bar { position: relative; height: 8px; border-radius: 999px; background: var(--track); }
+  .range-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background-image: linear-gradient(90deg, #8096e0 0%, #96bab0 28%, #ecba92 50%, #e48476 72%, #c86260 100%); background-repeat: no-repeat; transition: left 0.6s, width 0.6s; }
+  .range-now { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--card); border: 3px solid var(--ink); transform: translate(-50%, -50%); transition: left 0.6s; }
+
+  .exp { margin-top: 18px; }
+  .exp-actions { display: flex; align-items: center; gap: 8px; }
+  .btn, .ghost {
+    border: 0; font: inherit; font-size: 13px; font-weight: 500; border-radius: 999px; padding: 8px 16px;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn { background: var(--ink); color: var(--card); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .ghost { background: var(--track); color: var(--muted); }
+  .ghost:hover { color: var(--ink); }
+  .exp-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 4px; }
+  .field {
+    border: 0; background: var(--track); color: var(--ink); font: inherit; font-size: 14px;
+    border-radius: 999px; padding: 9px 16px; outline: none; min-width: 0;
+  }
+  .field:focus { box-shadow: 0 0 0 2px var(--ink); }
+  .field.vol { width: 110px; }
+  .field.cup { width: 130px; }
+  .field.notes { flex: 1; min-width: 160px; }
+  .toggle { background: var(--track); color: var(--muted); }
+  .toggle[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+  .form-msg { width: 100%; font-size: 13px; color: var(--off); }
+  .form-msg:empty { display: none; }
+  .saved { font-size: 13px; color: var(--ok); opacity: 0; transition: opacity 0.3s; }
+  .saved.show { opacity: 1; }
+  .table-wrap { overflow-x: auto; margin: 10px -8px 0; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-size: 14px; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 6px 12px; white-space: nowrap; }
+  td { padding: 12px; white-space: nowrap; }
+  tbody tr { cursor: pointer; }
+  tbody td:first-child { border-radius: 16px 0 0 16px; }
+  tbody td:last-child { border-radius: 0 16px 16px 0; text-align: right; }
+  tbody tr:hover td { background: var(--track); }
+  .muted { color: var(--muted); }
+  .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 8px; animation: blink 1.6s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+  .row-btn { border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; padding: 4px 10px; border-radius: 999px; }
+  .row-btn.stop { background: var(--off); color: #fff; }
+  .row-btn.del { opacity: 0.5; }
+  .row-btn.del:hover, .row-btn.del.confirm { opacity: 1; }
+  .row-btn.del.confirm { background: var(--off); color: #fff; }
+  .exp-empty { color: var(--muted); font-size: 14px; padding: 18px 4px 6px; }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; grid-template-areas: "hero" "chart" "tiles"; }
+    .hero { min-height: 340px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="hello"><small id="date"></small><h1 id="greet">Hello</h1></div>
+  </div>
+
+  <div class="grid">
+    <section class="card hero" id="hero">
+      <div class="label" id="hero-label">Water</div>
+      <div class="ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="54" fill="none" stroke-width="5"/>
+          <circle class="bar" id="ring" cx="60" cy="60" r="54" fill="none" stroke-width="5" stroke-linecap="round"
+                  stroke-dasharray="339.3" stroke-dashoffset="339.3"/>
+        </svg>
+        <div class="core">
+          <div class="temp num" id="water">--<sup>°C</sup></div>
+          <small id="water-sub">&nbsp;</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart">
+      <div class="chart-head">
+        <div class="label">History</div>
+        <div class="seg" id="ranges">
+          <button data-min="10">10m</button>
+          <button data-min="60" class="active">1h</button>
+          <button data-min="360">6h</button>
+          <button data-min="1440">24h</button>
+          <button data-min="10080">7d</button>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+      <div class="range">
+        <span>Low <b class="num" id="min">--</b></span>
+        <div class="range-bar"><div class="range-fill" id="range-fill"></div><div class="range-now" id="range-now" style="left:0"></div></div>
+        <span>High <b class="num" id="max">--</b></span>
+      </div>
+    </section>
+
+    <div class="tiles">
+      <div class="card tile na" id="tile-weight"><div class="label">Cup</div><div class="val num" id="weight">--<span>g</span></div></div>
+      <div class="card tile na" id="tile-ir"><div class="label">Air</div><div class="val num" id="ir">--<span>°C</span></div></div>
+    </div>
+  </div>
+
+  <section class="card exp">
+    <div class="chart-head">
+      <div class="label">Experiments</div>
+      <div class="exp-actions">
+        <button class="btn" id="f-start" type="button" title="Start an experiment now, for example a cold drink">Start</button>
+        <button class="btn toggle" id="f-auto" type="button" aria-pressed="true">Auto</button>
+        <a class="ghost" href="/api/experiments.csv">CSV</a>
+      </div>
+    </div>
+    <div class="exp-form" id="exp-form">
+      <input class="field vol num" id="f-volume" type="number" min="0" step="10" placeholder="ml" aria-label="Volume in ml">
+      <button class="btn toggle" id="f-lid" type="button" aria-pressed="false">Lid</button>
+      <input class="field cup" id="f-cup" type="text" placeholder="Cup" aria-label="Cup">
+      <input class="field notes" id="f-notes" type="text" placeholder="Notes" aria-label="Notes">
+      <span class="saved" id="f-saved" aria-live="polite"></span>
+      <div class="form-msg" id="f-msg"></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Started</th><th>Volume</th><th>Lid</th><th>Start</th><th>&rarr; 60&deg;</th><th>&rarr; 45&deg;</th><th>Length</th><th></th></tr></thead>
+        <tbody id="exp-body"></tbody>
+      </table>
+    </div>
+    <div class="exp-empty" id="exp-empty">No experiments yet</div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const DEVICE = "coaster-01";
+const T_MAX = 90;
+const RING = 2 * Math.PI * 54;
+let minutes = 60;
+
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+const css = getComputedStyle(document.documentElement);
+const muted = css.getPropertyValue("--muted").trim();
+const grid = css.getPropertyValue("--line").trim();
+
+const BANDS = [
+  [10, "#6a7fc9"], [25, "#7593b5"], [45, "#82a07f"], [60, "#cf916c"], [65, "#cc7766"], [Infinity, "#b85f5a"],
+];
+const tempColor = t => t == null ? "#7d7c76" : BANDS.find(([lim]) => t < lim)[1];
+
+const hour = new Date().getHours();
+document.getElementById("greet").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+document.getElementById("date").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+
+function fmtTime(sec, long) {
+  const d = new Date(sec * 1000);
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return long ? d.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + hm : hm;
+}
+
+function setTile(id, v, unit, digits) {
+  const tile = document.getElementById("tile-" + id);
+  tile.classList.toggle("na", v == null);
+  document.getElementById(id).innerHTML = (v == null ? "--" : v.toFixed(digits)) + `<span>${unit}</span>`;
+}
+
+const card = css.getPropertyValue("--card").trim();
+
+function tickStep(span) {
+  if (span <= 15 * 60) return 120;
+  if (span <= 90 * 60) return 600;
+  if (span <= 8 * 3600) return 3600;
+  if (span <= 36 * 3600) return 4 * 3600;
+  return 86400;
+}
+
+function clockTicks(min, max) {
+  const step = tickStep(max - min);
+  const offset = new Date(min * 1000).getTimezoneOffset() * 60;
+  const ticks = [];
+  for (let t = Math.ceil((min - offset) / step) * step + offset; t <= max; t += step) ticks.push({ value: t });
+  return ticks;
+}
+
+const fmtDay = sec => new Date(sec * 1000).toLocaleDateString([], { weekday: "short", day: "numeric" });
+
+function hGradient(c, alpha) {
+  const { left, right } = c.chartArea;
+  const g = c.ctx.createLinearGradient(left, 0, right, 0);
+  g.addColorStop(0, `rgba(240,138,138,${alpha})`);
+  g.addColorStop(0.5, `rgba(197,139,214,${alpha})`);
+  g.addColorStop(1, `rgba(143,176,242,${alpha})`);
+  return g;
+}
+
+function hexToRgb(h) {
+  const n = parseInt(h.replace("#", ""), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(",");
+}
+
+const fadeFill = {
+  id: "fadeFill",
+  afterDatasetDraw(c, args) {
+    if (args.index !== 0 || !c.chartArea) return;
+    const { left, right, top, bottom } = c.chartArea, ctx = c.ctx, rgb = hexToRgb(card);
+    const g = ctx.createLinearGradient(0, top, 0, bottom);
+    g.addColorStop(0, `rgba(${rgb},0)`);
+    g.addColorStop(1, `rgba(${rgb},1)`);
+    ctx.save();
+    ctx.fillStyle = g;
+    ctx.fillRect(left, top, right - left, bottom - top);
+    ctx.restore();
+  },
+};
+
+const hoverLine = {
+  id: "hoverLine",
+  afterDatasetsDraw(c) {
+    const a = c.tooltip && c.tooltip.getActiveElements();
+    if (!a || !a.length) return;
+    const { x, y } = a[0].element, { bottom } = c.chartArea, ctx = c.ctx;
+    ctx.save();
+    ctx.strokeStyle = dark ? "rgba(240,239,234,0.7)" : "rgba(28,28,26,0.75)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, bottom); ctx.stroke();
+    ctx.restore();
+  },
+};
+
+const chart = !window.Chart ? null : new Chart(document.getElementById("chart"), {
+  type: "line",
+  data: { datasets: [
+    { data: [], borderWidth: 0, pointRadius: 0, pointHoverRadius: 0, tension: 0.4, fill: "start", order: 2,
+      backgroundColor: c => c.chart.chartArea ? hGradient(c.chart, 0.32) : "transparent" },
+    { data: [], borderWidth: 3, pointRadius: 0, pointHoverRadius: 6, pointHoverBorderWidth: 3, tension: 0.4, fill: false, order: 1,
+      borderColor: c => c.chart.chartArea ? hGradient(c.chart, 1) : "#c58bd6",
+      pointHoverBackgroundColor: card, pointHoverBorderColor: "#c58bd6" },
+  ]},
+  options: {
+    responsive: true, maintainAspectRatio: false, animation: { duration: 0 }, parsing: false,
+    interaction: { mode: "nearest", axis: "x", intersect: false },
+    layout: { padding: { top: 40 } },
+    scales: {
+      x: { type: "linear", border: { display: false }, grid: { display: false },
+           afterBuildTicks: axis => { axis.ticks = clockTicks(axis.min, axis.max); },
+           ticks: { color: muted, padding: 10, autoSkip: false, maxRotation: 0,
+                    callback: (v, i, t) => (t.length > 1 && t[t.length - 1].value - t[0].value > 36 * 3600) ? fmtDay(v) : fmtTime(v) } },
+      y: { display: false, grace: "15%" },
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        filter: i => i.datasetIndex === 1,
+        backgroundColor: "#111110", bodyColor: "#fff", bodyFont: { size: 15, weight: "600" },
+        padding: { x: 12, y: 7 }, cornerRadius: 15, displayColors: false, caretSize: 0, yAlign: "bottom",
+        callbacks: { title: () => "", label: c => c.parsed.y.toFixed(1) + "°" },
+      },
+    },
+  },
+  plugins: [fadeFill, hoverLine],
+});
+
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+let current = null;
+let heroField = "water_c";   // the probe when it is plugged in, otherwise the IR reading of the cup wall
+
+async function refreshLatest() {
+  const hero = document.getElementById("hero");
+  try {
+    const d = await getJSON(`/api/latest?device=${DEVICE}`);
+    hero.classList.toggle("stale", !d.online);
+    heroField = d.water_c != null ? "water_c" : "ir_object_c";
+    const temp = d[heroField];
+    current = temp;
+    document.getElementById("hero-label").textContent = heroField === "water_c" ? "Water" : "Cup · IR";
+    document.getElementById("water").innerHTML = (temp == null ? "--" : temp.toFixed(1)) + "<sup>°C</sup>";
+    document.getElementById("water-sub").textContent = fmtTime(d.t);
+    document.getElementById("hero").style.setProperty("--hero", tempColor(temp));
+    const frac = temp == null ? 0 : Math.min(1, Math.max(0, temp / T_MAX));
+    document.getElementById("ring").style.strokeDashoffset = RING * (1 - frac);
+    setTile("weight", d.weight_g, "g", 0);
+    setTile("ir", d.ir_ambient_c, "°C", 1);
+  } catch (e) {
+    hero.classList.add("stale");
+  }
+}
+
+async function refreshHistory() {
+  try {
+    const now = Date.now() / 1000;
+    const win = { start: now - minutes * 60, end: now };
+    const q = `device=${DEVICE}&start=${win.start}&end=${win.end}`;
+    const [r, s] = await Promise.all([getJSON(`/api/readings?${q}`), getJSON(`/api/stats?${q}`)]);
+    if (chart) {
+      const pts = r.points.filter(p => p[heroField] != null).map(p => ({ x: p.t, y: p[heroField] }));
+      chart.data.datasets[0].data = pts;
+      chart.data.datasets[1].data = pts;
+      chart.options.scales.x.min = win.start;
+      chart.options.scales.x.max = win.end;
+      // at least a 5 degree window, so sensor noise of a few tenths reads as a flat line
+      const ys = pts.map(p => p.y), mid = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0;
+      chart.options.scales.y.suggestedMin = mid - 2.5;
+      chart.options.scales.y.suggestedMax = mid + 2.5;
+      chart.update();
+    }
+    const lo = s[heroField + "_min"], hi = s[heroField + "_max"];
+    document.getElementById("min").textContent = lo == null ? "--" : lo.toFixed(1) + "°";
+    document.getElementById("max").textContent = hi == null ? "--" : hi.toFixed(1) + "°";
+    const pct = v => Math.min(100, Math.max(0, v / T_MAX * 100));
+    const fill = document.getElementById("range-fill");
+    fill.style.display = lo == null ? "none" : "";
+    if (lo != null) {
+      const w = fill.parentElement.clientWidth;
+      fill.style.left = pct(lo) + "%";
+      fill.style.width = (pct(hi) - pct(lo)) + "%";
+      fill.style.backgroundSize = w + "px 100%";
+      fill.style.backgroundPosition = (-w * pct(lo) / 100) + "px 0";
+    }
+    if (current != null) document.getElementById("range-now").style.left = pct(current) + "%";
+  } catch (e) { /* keep the last values on screen */ }
+}
+
+document.getElementById("ranges").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  document.querySelectorAll("#ranges button").forEach(x => x.classList.toggle("active", x === b));
+  minutes = Number(b.dataset.min);
+  refreshHistory();
+});
+
+let experiments = [];
+let pendingDelete = null;
+
+const fmtMin = v => v == null ? '<span class="muted">--</span>' : `${v.toFixed(1)}<span class="muted"> min</span>`;
+const fmtDeg = v => v == null ? '<span class="muted">--</span>' : v.toFixed(1) + "&deg;";
+const fmtStart = ts => {
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString([], { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+};
+const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function renderExperiments() {
+  const body = document.getElementById("exp-body");
+  document.getElementById("exp-empty").style.display = experiments.length ? "none" : "block";
+  body.innerHTML = experiments.map(e => {
+    const action = e.running
+      ? `<button class="row-btn stop" data-stop="${e.id}">Stop</button>`
+      : `<button class="row-btn del${pendingDelete === e.id ? " confirm" : ""}" data-del="${e.id}" aria-label="Delete">${pendingDelete === e.id ? "Delete" : "&times;"}</button>`;
+    const title = e.notes ? ` title="${escapeHtml(e.notes)}"` : "";
+    return `<tr data-id="${e.id}"${title}>
+      <td class="num">${e.running ? '<span class="live-dot"></span>' : ""}${e.id}</td>
+      <td>${fmtStart(e.start_ts)}</td>
+      <td class="num">${e.volume_ml == null ? '<span class="muted">--</span>' : e.volume_ml.toFixed(0) + '<span class="muted"> ml</span>'}</td>
+      <td>${e.lid ? "Yes" : '<span class="muted">No</span>'}</td>
+      <td class="num">${fmtDeg(e.start_c)}</td>
+      <td class="num">${fmtMin(e.to_60_min)}</td>
+      <td class="num">${fmtMin(e.to_45_min)}</td>
+      <td class="num">${fmtMin(e.duration_min)}</td>
+      <td>${action}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function refreshExperiments() {
+  try {
+    experiments = await getJSON(`/api/experiments?device=${DEVICE}`);
+    renderExperiments();
+  } catch (e) { /* keep the last table on screen */ }
+}
+
+async function send(method, url, body) {
+  const r = await fetch(url, {
+    method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+
+const lidBtn = document.getElementById("f-lid");
+const autoBtn = document.getElementById("f-auto");
+const msg = document.getElementById("f-msg");
+const savedTag = document.getElementById("f-saved");
+const pressed = b => b.getAttribute("aria-pressed") === "true";
+
+async function loadSettings() {
+  try {
+    const st = await getJSON("/api/experiment-settings");
+    document.getElementById("f-volume").value = st.volume_ml == null ? "" : st.volume_ml;
+    document.getElementById("f-cup").value = st.cup || "";
+    document.getElementById("f-notes").value = st.notes || "";
+    lidBtn.setAttribute("aria-pressed", st.lid);
+    autoBtn.setAttribute("aria-pressed", st.auto);
+  } catch (e) { /* keep the form as it is */ }
+}
+
+let saveTimer = null;
+function saveSettings(delay = 600) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const volume = document.getElementById("f-volume").value;
+    if (volume !== "" && Number(volume) <= 0) { msg.textContent = "Volume must be more than 0 ml"; return; }
+    msg.textContent = "";
+    try {
+      await send("PUT", "/api/experiment-settings", {
+        volume_ml: volume === "" ? null : Number(volume), lid: pressed(lidBtn), auto: pressed(autoBtn),
+        cup: document.getElementById("f-cup").value, notes: document.getElementById("f-notes").value,
+      });
+      savedTag.textContent = "Saved";
+      savedTag.classList.add("show");
+      setTimeout(() => savedTag.classList.remove("show"), 1200);
+      refreshExperiments();
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  }, delay);
+}
+
+["f-volume", "f-cup", "f-notes"].forEach(id => document.getElementById(id).addEventListener("input", () => saveSettings()));
+[lidBtn, autoBtn].forEach(b => b.addEventListener("click", () => {
+  b.setAttribute("aria-pressed", !pressed(b));
+  saveSettings(0);
+}));
+
+document.getElementById("f-start").addEventListener("click", async () => {
+  try {
+    await send("POST", "/api/experiments");
+    msg.textContent = "";
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+  refreshExperiments();
+});
+
+document.getElementById("exp-body").addEventListener("click", async e => {
+  const stop = e.target.closest("[data-stop]");
+  const del = e.target.closest("[data-del]");
+  if (stop) {
+    await send("POST", `/api/experiments/${stop.dataset.stop}/stop`).catch(() => {});
+    await refreshExperiments();
+    refreshHistory();
+    return;
+  }
+  if (del) {
+    const id = Number(del.dataset.del);
+    if (pendingDelete !== id) {
+      pendingDelete = id;
+      renderExperiments();
+      setTimeout(() => { if (pendingDelete === id) { pendingDelete = null; renderExperiments(); } }, 3000);
+      return;
+    }
+    pendingDelete = null;
+    await send("DELETE", `/api/experiments/${id}`).catch(() => {});
+    await refreshExperiments();
+    return;
+  }
+  const row = e.target.closest("tr[data-id]");
+  if (row) location.href = `/experiment?id=${row.dataset.id}`;
+});
+
+refreshLatest().then(refreshHistory);
+loadSettings();
+refreshExperiments();
+setInterval(refreshLatest, 2000);
+setInterval(refreshHistory, 5000);
+setInterval(refreshExperiments, 5000);
+</script>
+</body>
+</html>

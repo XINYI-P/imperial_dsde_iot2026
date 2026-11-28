@@ -1,0 +1,25 @@
+# credentials
+secrets.h
+
+# data (kept locally, exported separately for the report)
+*.db
+*.db-journal
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store
+hardware/stl/
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.out
+report/main.pdf
+server/music/
+
+# report is written outside the repository
+report/

@@ -1,0 +1,1073 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sip">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Sip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Inter:wght@400;500;600&family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+<style>
+  /* two colours and a marker: warm paper, cobalt ink, one lime highlight */
+  :root { --paper: #eceae4; --blue: #2b44c7; --ink: #1b2a80; --muted: #6a73a6; --lime: #c9f560; --line: rgba(43, 68, 199, 0.22); --hero: #2b44c7; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body { font: 16px/1.4 Inter, system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+  .hand { font-family: Caveat, "Bradley Hand", cursive; font-weight: 700; letter-spacing: 0; }
+  .num { font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 16px calc(120px + env(safe-area-inset-bottom)); position: relative; z-index: 1; }
+
+  .top { margin: 0 6px 18px; color: var(--blue); }
+  .logo { font-size: 30px; line-height: 1; }
+  .top h1 { margin: 14px 0 0; font: 300 32px/1.12 Poppins, Inter, sans-serif; letter-spacing: -0.03em; }
+  .top h1 b { font-weight: 600; }
+  .top h1 .hand { font-size: 44px; line-height: 0.8; margin-left: 4px; }
+
+  .card { border: 1.5px solid var(--blue); border-radius: 26px; padding: 20px; margin-bottom: 14px; }
+  .label { font-size: 13px; color: var(--muted); }
+
+  .today { --card: var(--blue); --on: #fff; position: relative; overflow: hidden; background: var(--card); color: var(--on); border-color: var(--card); min-height: 236px; padding: 22px; transition: background 0.8s, color 0.8s, border-color 0.8s; }
+  .today.hot { --card: #d6442f; }                          /* too hot: red */
+  .today.thirsty { --card: #5a6699; }                      /* thirsty: the colour has drained out */
+  .today.goal { --card: var(--lime); --on: var(--ink); }   /* goal reached: lime */
+  .today.asleep { --card: #141c4f; }                       /* coaster offline: night */
+  #water { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .today > div { position: relative; }
+  .today .label { color: inherit; opacity: 0.75; }
+  .today .pct { font-size: 84px; line-height: 0.95; margin-top: 6px; }
+  .today .pct small { font-size: 40px; }
+  .today .ml { font-size: 15px; margin-top: 4px; }
+  .today .ml b { font-weight: 600; }
+  .bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--on) 25%, transparent); overflow: hidden; margin-top: 12px; width: 46%; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--on); border-radius: 3px; transition: width 0.8s ease; }
+  .figure { position: absolute; right: -4px; bottom: -6px; width: 212px; height: 212px; fill: none; stroke: var(--on); stroke-width: 2.6; transition: stroke 0.8s; stroke-linecap: round; stroke-linejoin: round; }
+  .figure .solid { fill: var(--card); transition: fill 0.8s; }
+  .figure .glass, .figure .arm, .figure .nod { transform-box: view-box; transform-origin: 112px 142px; }
+  .figure.gulp .glass, .figure.gulp .arm { animation: gulp 1.1s ease-in-out; }
+  .figure .drip { animation: drip 2.6s ease-in infinite; }
+  .figure .glass, .figure .arm { transition: transform 0.8s cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .figure .mood { display: none; }
+  .figure .say { font: 700 21px Caveat, cursive; fill: var(--on); stroke: none; }
+  /* hot: the glass is held away and steams; thirsty and asleep: the glass is down */
+  .figure.hot .glass, .figure.hot .arm { transform: rotate(-20deg); }
+  .figure.thirsty .glass, .figure.thirsty .arm, .figure.asleep .glass, .figure.asleep .arm { transform: rotate(-34deg); }
+  .figure.hot .m-hot, .figure.thirsty .m-thirsty, .figure.asleep .m-asleep, .figure.goal .m-goal { display: inline; }
+  .figure.hot .eye-shut, .figure.thirsty .eye-shut { display: none; }
+  .figure:not(.hot):not(.thirsty) .eye-open { display: none; }
+  .figure.hot .drip, .figure.thirsty .drip, .figure.asleep .drip { display: none; }
+  .figure .steam { animation: steam 2.2s ease-in-out infinite; }
+  .figure .twinkle { animation: twinkle 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes steam { 0% { transform: translateY(4px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+  @keyframes twinkle { 50% { transform: scale(0.5); opacity: 0.4; } }
+  /* sip: a drink every few seconds. hot: blowing, with a trembling hand. thirsty: the head droops.
+     goal: bouncing with the glass raised. asleep: slow breathing. */
+  .figure.sip .glass, .figure.sip .arm { animation: sipping 4.5s ease-in-out infinite; }
+  .figure.hot .glass, .figure.hot .arm { animation: tremble 0.22s linear infinite alternate; }
+  .figure.hot .nod { animation: blow 0.9s ease-in-out infinite; }
+  .figure.thirsty .nod { animation: droop 3.2s ease-in-out infinite alternate; }
+  .figure.goal { animation: bounce 0.7s ease-in-out infinite alternate; }
+  .figure.goal .glass, .figure.goal .arm { animation: cheers 1.4s ease-in-out infinite; }
+  .figure.asleep .nod { animation: sleep 4s ease-in-out infinite alternate; }
+  .figure.asleep .say { animation: snore 4s ease-in-out infinite; }
+  @keyframes sipping { 0%, 62%, 100% { transform: rotate(0); } 72%, 88% { transform: rotate(7deg); } 80% { transform: rotate(5deg); } }
+  @keyframes tremble { from { transform: rotate(-20deg); } to { transform: rotate(-18.4deg); } }
+  @keyframes blow { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-4deg); } }
+  @keyframes droop { from { transform: rotate(-3deg); } to { transform: rotate(-12deg); } }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+  @keyframes cheers { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(10deg); } }
+  @keyframes sleep { from { transform: rotate(-9deg); } to { transform: rotate(-13deg); } }
+  @keyframes snore { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+  @keyframes gulp { 30%, 60% { transform: rotate(7deg); } 45% { transform: rotate(5deg); } }
+  @keyframes drip { 0%, 40% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .figure, .figure * { animation: none !important; } }
+
+  .hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; transition: opacity 0.8s ease; }
+  .hero.stale { opacity: 0.5; }
+  .temp { font: 600 56px/1 Poppins, Inter, sans-serif; letter-spacing: -0.04em; color: var(--hero); transition: color 0.8s ease; white-space: nowrap; }
+  .temp sup { font-size: 20px; font-weight: 400; vertical-align: top; position: relative; top: 6px; margin-left: 2px; }
+  .hero .text { text-align: right; }
+  .state { font-size: 26px; line-height: 1.05; color: var(--blue); }
+  .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .label + .row { border-top: 0; }
+  .row b { font-weight: 600; }
+  .row small { display: block; color: var(--muted); font-size: 13px; }
+  .switch { position: relative; width: 52px; height: 32px; flex: none; border-radius: 16px; border: 1.5px solid var(--blue); background: transparent; cursor: pointer; transition: background 0.2s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 23px; height: 23px; border-radius: 50%; background: var(--blue); transition: left 0.2s, background 0.2s; }
+  .switch[aria-checked="true"] { background: var(--blue); }
+  .switch[aria-checked="true"]::after { left: 23px; background: var(--lime); }
+
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .buttons.one { grid-template-columns: 1fr; }
+  .act { font: inherit; font-size: 15px; font-weight: 500; color: var(--blue); background: transparent; border: 1.5px solid var(--blue); border-radius: 999px; padding: 13px 10px; cursor: pointer; }
+  .act:active, label.file { background: var(--blue); color: #fff; }
+  label.file { display: block; text-align: center; }
+  label.file input { display: none; }
+  .slider { padding: 12px 0 4px; border-top: 1px solid var(--line); }
+  .label + .slider, canvas ~ .slider { border-top: 0; }
+  .slider .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .slider output { font-size: 24px; line-height: 1; color: var(--blue); }
+  input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: var(--blue); }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 4px 0; }
+  /* ---- two views; the Music view floods the screen with blue from the tab that was tapped ---- */
+  .flood { position: fixed; inset: 0; background: var(--blue); clip-path: circle(0 at var(--fx, 50%) var(--fy, 100%)); transition: clip-path 0.75s cubic-bezier(0.7, 0, 0.2, 1); }
+  body.music .flood { clip-path: circle(150% at var(--fx, 50%) var(--fy, 100%)); }
+  .view { display: none; }
+  .view.on { display: block; }
+  .view.on > * { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .view.on > :nth-child(2) { animation-delay: 0.06s; } .view.on > :nth-child(3) { animation-delay: 0.12s; }
+  .view.on > :nth-child(4) { animation-delay: 0.18s; } .view.on > :nth-child(5) { animation-delay: 0.24s; }
+  .view.on > :nth-child(n+6) { animation-delay: 0.30s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+
+  /* ---- liquid-glass tab bar ---- */
+  .tabs { position: fixed; z-index: 5; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 4px; padding: 6px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24); -webkit-backdrop-filter: blur(14px) saturate(1.8) brightness(1.08); backdrop-filter: blur(14px) saturate(1.8) brightness(1.08);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    box-shadow: 0 12px 32px rgba(27, 42, 128, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -7px 12px rgba(255, 255, 255, 0.20), inset 0 0 0 1px rgba(43, 68, 199, 0.12); }
+  .tabs button { position: relative; z-index: 1; display: flex; align-items: center; gap: 7px; padding: 11px 20px; border: 0; background: none; border-radius: 999px; cursor: pointer;
+    font: 600 14px Inter, sans-serif; color: var(--blue); transition: color 0.4s; }
+  .tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  body.music .tabs button { color: #fff; }
+  .tabs button[aria-selected="true"], body.music .tabs button[aria-selected="true"] { color: var(--ink); }
+  .lens { position: absolute; top: 6px; left: 0; height: calc(100% - 12px); transition: transform 0.55s cubic-bezier(0.3, 1.45, 0.5, 1), width 0.55s cubic-bezier(0.3, 1.45, 0.5, 1); }
+  .lens::before { content: ""; position: absolute; inset: 0; border-radius: 999px; transition: background 0.5s;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.62));
+    box-shadow: inset 0 1px 1px #fff, inset 0 -3px 6px rgba(43, 68, 199, 0.18), 0 4px 12px rgba(27, 42, 128, 0.22); }
+  body.music .lens::before { background: linear-gradient(180deg, #e6ffa6, var(--lime)); }
+  .lens.move::before { animation: squish 0.55s ease; }
+  @keyframes squish { 35% { transform: scale(1.22, 0.82); } 70% { transform: scale(0.95, 1.06); } }
+
+  /* ---- Music view ---- */
+  .mtop { margin: 0 6px; color: #fff; }
+  .mtop .kicker { font-size: 30px; line-height: 1; color: var(--lime); }
+  .mtop h2 { margin: 10px 0 0; font: 300 30px/1.14 Poppins, Inter, sans-serif; letter-spacing: -0.03em; }
+  .mtop h2 b { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .stage { margin: 10px -16px 0; }
+  #viz { display: block; width: 100%; height: clamp(270px, 46vh, 400px); touch-action: pan-y; cursor: grab; }
+  #songMap { display: block; width: calc(100% - 12px); height: 46px; margin: 10px 6px 2px; }
+  .scrub { display: flex; align-items: center; gap: 10px; margin: 0 6px; color: #fff; }
+  .scrub span { font-size: 22px; min-width: 38px; opacity: 0.85; }
+  .scrub span:last-child { text-align: right; }
+  .music input[type=range] { accent-color: var(--lime); margin: 0; }
+  .mctl { display: flex; align-items: center; justify-content: center; gap: 26px; margin: 16px 6px 8px; }
+  .skip { width: 54px; height: 54px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.75); background: none; color: #fff; cursor: pointer; display: grid; place-items: center; transition: transform 0.15s; }
+  .skip:active { transform: scale(0.9); background: rgba(255, 255, 255, 0.15); }
+  .add { display: table; margin: 14px auto 0; padding: 9px 16px; border: 1.5px dashed rgba(255, 255, 255, 0.7); border-radius: 999px; color: #fff; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .add input { display: none; }
+  .skip svg { width: 24px; height: 24px; fill: currentColor; }
+  .play { width: 84px; height: 84px; border-radius: 50%; border: 0; background: var(--lime); color: var(--ink); cursor: pointer; display: grid; place-items: center; transition: transform 0.15s; }
+  .play:active { transform: scale(0.92); }
+  .play svg { width: 34px; height: 34px; fill: currentColor; }
+  .play.on { animation: halo 1.2s ease-out infinite; }
+  @keyframes halo { from { box-shadow: 0 0 0 0 rgba(201, 245, 96, 0.55); } to { box-shadow: 0 0 0 22px rgba(201, 245, 96, 0); } }
+  .music .slider { margin: 14px 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.25); color: #fff; }
+  .music .slider output { color: var(--lime); }
+  .music .slider input { margin: 12px 0 4px; }
+  .music .hint { color: rgba(255, 255, 255, 0.72); }
+  @media (prefers-reduced-motion: reduce) { .view.on > *, .lens.move::before, .play.on { animation: none; } .flood, .lens { transition: none; } }
+
+  .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; transition: all 0.25s; pointer-events: none; max-width: 90vw; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="flood" aria-hidden="true"></div>
+<div class="wrap">
+<section class="view on" id="viewHome">
+  <div class="top">
+    <div class="logo hand">sip</div>
+    <h1>Stay fresh,<br><b>sip</b> by <span class="hand">sip</span></h1>
+  </div>
+
+  <div class="card today" id="today">
+    <canvas id="water" aria-hidden="true"></canvas>
+    <div class="label num" id="lastDrink">Today</div>
+    <div class="pct hand num"><span id="pct">0</span><small>%</small></div>
+    <div class="ml num"><b id="intake">--</b> of <span id="goalMl">2000</span> ml</div>
+    <div class="bar"><i id="intakeBar"></i></div>
+    <svg class="figure" id="figure" viewBox="0 0 200 200" role="img" aria-label="Line drawing of someone drinking a glass of water; the glass fills with today's intake">
+      <defs><clipPath id="glassClip"><path transform="translate(88 114) rotate(127)" d="M-15 0 L15 0 L12 46 L-12 46 Z"/></clipPath></defs>
+      <path class="solid" d="M46 204 C48 176 76 162 101 160 L102 132 L128 134 L128 160 C156 162 182 176 186 204 Z"/>
+      <g class="nod"><g class="head" transform="rotate(22 112 142)">
+        <path class="solid" d="M146 94 C186 98 184 150 160 176 C166 148 152 130 140 122"/>
+        <ellipse class="solid" cx="108" cy="106" rx="32" ry="35"/>
+        <path class="solid" d="M78 99 q-9 7 -1 13"/>
+        <path class="solid" d="M82 84 C94 56 140 54 152 90 C156 112 150 124 141 127 C139 100 120 86 82 84 Z"/>
+        <path class="eye-shut" d="M88 104 q6 4 12 0"/>
+        <circle class="eye-open" cx="93" cy="104" r="3.2" fill="var(--on)"/>
+        <path class="mood m-thirsty" d="M118 78 q6 9 0 13 q-6 -4 0 -13 Z"/>
+      </g></g>
+      <g class="glass">
+        <path class="solid" transform="translate(88 114) rotate(127)" d="M-15 0 L15 0 L12 46 L-12 46 Z"/>
+        <g class="mood m-hot">
+          <path class="steam" d="M44 70 q-5 -6 0 -12 q5 -6 0 -12"/>
+          <path class="steam" style="animation-delay: 0.7s" d="M58 62 q-5 -6 0 -12 q5 -6 0 -12"/>
+          <path class="steam" style="animation-delay: 1.4s" d="M72 70 q-5 -6 0 -12 q5 -6 0 -12"/>
+        </g>
+        <rect id="glassWater" clip-path="url(#glassClip)" x="40" y="126" width="70" height="70" fill="var(--on)" stroke="none"/>
+        <path transform="translate(88 114) rotate(127)" d="M-15 0 L15 0 L12 46 L-12 46 Z"/>
+      </g>
+      <g class="arm">
+        <path d="M60 204 C32 178 36 130 60 104" stroke-width="21"/>
+        <path d="M60 206 C32 178 36 130 60 104" stroke="var(--card)" stroke-width="15.8"/>
+        <circle class="solid" cx="63" cy="100" r="11"/>
+      </g>
+      <g class="mood m-goal">
+        <path class="twinkle" d="M30 96 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z"/>
+        <path class="twinkle" style="animation-delay: 0.5s" d="M176 60 l2.500 6 6 2.500 -6 2.500 -2.500 6 -2.500 -6 -6 -2.500 6 -2.500 Z"/>
+        <path class="twinkle" style="animation-delay: 0.9s" d="M62 30 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 Z"/>
+      </g>
+      <text class="say" id="figureSay" x="150" y="26" text-anchor="middle" transform="rotate(-6 150 26)"></text>
+      <path class="drip" d="M26 62 q6 9 0 13 q-6 -4 0 -13 Z"/>
+      <path class="drip" style="animation-delay: 1.2s" d="M184 34 q5 8 0 11 q-5 -3 0 -11 Z"/>
+    </svg>
+  </div>
+
+  <div class="card hero stale" id="hero">
+    <div>
+      <div class="label">Cup temperature</div>
+      <div class="temp num" id="temp">--<sup>°C</sup></div>
+      <div class="label num" id="outside"></div>
+    </div>
+    <div class="text">
+      <div class="state hand" id="state">Waiting for the coaster</div>
+      <div class="sub num" id="sub"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Voice</div>
+    <div class="row">
+      <div><b>Speak updates</b><small>Ready to drink, sips, countdown</small></div>
+      <button class="switch" id="voice" role="switch" aria-checked="false" aria-label="Speak updates"></button>
+    </div>
+    <div class="row">
+      <div><b>Drink reminders</b><small>If nothing for 60 min, 08:00–22:00</small></div>
+      <button class="switch" id="remind" role="switch" aria-checked="false" aria-label="Drink reminders"></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Coaster</div>
+    <div class="slider">
+      <div class="head"><b>Drinkable at</b><output class="hand num" id="drinkOut">60 °C</output></div>
+      <input type="range" id="drink" min="30" max="80" step="1" value="60" aria-label="Drinkable temperature">
+    </div>
+    <div class="slider">
+      <div class="head"><b>Matrix brightness</b><output class="hand num" id="brightOut">20</output></div>
+      <input type="range" id="bright" min="1" max="80" step="1" value="20" aria-label="Matrix brightness">
+    </div>
+    <div class="buttons">
+      <button class="act" data-cmd="s">Smiley test</button>
+      <button class="act" data-cmd="r" data-confirm="Reset today's intake to 0?">Reset today</button>
+      <button class="act" data-cmd="t" data-confirm="Take everything off the coaster, then tare?">Tare (empty)</button>
+      <button class="act" data-cmd="e" data-confirm="Is the empty cup on the coaster?">Save empty cup</button>
+    </div>
+  </div>
+  <p class="hint">Keep this page open on screen for voice: phones pause pages in the background.</p>
+</section>
+
+<section class="view music" id="viewMusic">
+  <div class="mtop">
+    <div class="kicker hand">music</div>
+    <h2><span id="songLine">Pick a song,</span><b id="songTitle">watch the water dance</b></h2>
+  </div>
+  <div class="stage">
+    <canvas id="viz" aria-hidden="true"></canvas>
+  </div>
+  <canvas id="songMap" aria-label="Map of the song: taller bars are more intense, lime is the climax"></canvas>
+  <div class="scrub">
+    <span class="hand num" id="tCur">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the song" style="flex: 1">
+    <span class="hand num" id="tDur">0:00</span>
+  </div>
+  <div class="mctl">
+    <button class="skip" id="prevBtn" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2.500v14H6zM20 5v14l-10-7z"/></svg></button>
+    <button class="play" id="playBtn" aria-label="Play"><svg viewBox="0 0 28 28"><path id="playIcon" d="M9 5l14 9-14 9z"/></svg></button>
+    <button class="skip" id="nextBtn" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M15.500 5H18v14h-2.500zM4 5v14l10-7z"/></svg></button>
+  </div>
+  <label class="add">+ Add songs<input type="file" id="addSong" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac" multiple></label>
+  <div class="slider">
+    <div class="head"><b>Light delay</b><output class="hand num" id="lagOut">150 ms</output></div>
+    <input type="range" id="lag" min="0" max="400" step="10" value="150" aria-label="Light delay">
+  </div>
+  <p class="hint">Drag the record player to turn it. Added songs are kept in server/music on the Mac. If the coaster's lights run early or late, move the delay.</p>
+  <audio id="player" preload="none"></audio>
+</section>
+</div>
+
+<nav class="tabs" aria-label="Views">
+  <span class="lens" id="lens"></span>
+  <button data-view="Home" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6.5 8.2 6.5 11.5a6.5 6.5 0 0 1-13 0C5.500 11.200 8 8 12 3z"/></svg>Today</button>
+  <button data-view="Music" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg>Music</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+const DEVICE = "coaster-01";
+const BASE_GOAL_ML = 2000;
+let GOAL_ML = BASE_GOAL_ML, weather = null;
+
+// Rule of thumb, not medical advice: [feels-like below this, daily goal in ml, what the reminder says].
+const WEATHER_BANDS = [
+  [0, 1800, "Wow, it is freezing out there. Hot chocolate o'clock!"],
+  [6, 1900, "It is cold outside. Your mug misses you. Go warm it up!"],
+  [12, 2000, "Chilly day. I am just saying, tea exists."],
+  [18, 2100, "Hey, your glass is feeling ignored."],
+  [24, 2300, "Nice and warm outside. Sip sip, hooray!"],
+  [30, 2600, "It is hot out there. Be a cactus later, drink now!"],
+  [Infinity, 2900, "It is roasting outside! Drink up before you turn into a raisin."],
+];
+function weatherBand(feelsLikeC) {
+  return WEATHER_BANDS.find(b => feelsLikeC < b[0]);
+}
+console.assert(weatherBand(-3)[1] === 1800 && weatherBand(0)[1] === 1900 && weatherBand(7.2)[1] === 2000 && weatherBand(40)[1] === 2900);
+
+function reminderText() {
+  const t = weather && weather.apparent_temperature;
+  return t == null ? "Time for a drink of water." : weatherBand(t)[2];
+}
+const REMIND_AFTER_MS = 60 * 60 * 1000;
+const BANDS = [[45, "#2b44c7"], [60, "#f08a3c"], [Infinity, "#e8503a"]];   // cobalt until warm, orange, then red when too hot
+const tempColor = t => t == null ? "#6a73a6" : BANDS.find(([lim]) => t < lim)[1];
+const $ = id => document.getElementById(id);
+
+// per-phone settings only; nothing important lives here
+const store = {
+  get(k) { try { return localStorage.getItem("sip." + k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem("sip." + k, v); } catch {} },
+};
+
+let latest = null;
+let lastEventTs = Date.now() / 1000;   // only events after the page opened are spoken
+let lastDrinkMs = Date.now();
+let spokeCountdown = false;
+let lastRemindMs = Date.now();
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function speak(text) {
+  if ($("voice").getAttribute("aria-checked") !== "true" || !("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-GB";
+  speechSynthesis.speak(u);
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || r.statusText);
+  return body;
+}
+
+function render(d) {
+  const temp = d.ir_object_c;
+  const online = d.online;
+  $("hero").classList.toggle("stale", !online);
+  $("hero").style.setProperty("--hero", tempColor(temp));
+  $("temp").innerHTML = (temp == null ? "--" : temp.toFixed(1)) + "<sup>°C</sup>";
+
+  const drinkC = d.drink_c ?? 60;
+  const cupOff = d.weight_g != null && d.weight_g < 20;
+  let state = "", sub = "";
+  if (!online) state = "Waiting for the coaster";
+  else if (cupOff) state = "No cup";
+  else if (d.eta_min != null) {
+    state = `Ready in about ${Math.max(1, Math.ceil(d.eta_min))} min`;
+    sub = `Too hot · drinkable at ${drinkC.toFixed(0)} °C`;
+  } else if (temp != null && temp > drinkC + 1) {
+    state = "Too hot";
+    sub = "Working out the countdown…";
+  } else if (temp != null && temp > (d.ir_ambient_c ?? 20) + 8) {
+    state = "Ready to drink";
+    sub = `Below ${drinkC.toFixed(0)} °C`;
+  } else state = "Cup is cool";
+  $("state").textContent = state;
+  $("sub").textContent = sub;
+
+  if (d.eta_min != null && !spokeCountdown) {
+    speak(`Too hot for now. About ${Math.max(1, Math.ceil(d.eta_min))} minutes.`);
+    spokeCountdown = true;
+  }
+  if (d.eta_min == null && !(temp > drinkC + 1)) spokeCountdown = false;
+
+  const ml = d.intake_ml ?? 0;
+  $("intake").textContent = Math.round(ml) + " ml";
+  $("pct").textContent = Math.round(Math.min(1, ml / GOAL_ML) * 100);
+  water.setLevel(ml / GOAL_ML);
+  // the figure shows how things stand: asleep with no coaster, sparkling at the goal, keeping a hot
+  // drink at arm's length, thirsty after an hour without a sip, otherwise drinking
+  const hot = online && !cupOff && temp != null && temp > drinkC + 1;
+  const mood = !online ? "asleep" : ml >= GOAL_ML ? "goal" : hot ? "hot" : Date.now() - lastDrinkMs > REMIND_AFTER_MS ? "thirsty" : "sip";
+  const fig = $("figure");
+  for (const m of ["asleep", "goal", "hot", "thirsty", "sip"]) { fig.classList.toggle(m, m === mood); $("today").classList.toggle(m, m === mood); }
+  water.base = { sip: [0.169, 0.267, 0.780], hot: [0.839, 0.267, 0.184], thirsty: [0.353, 0.400, 0.600], goal: [0.788, 0.961, 0.376], asleep: [0.078, 0.110, 0.310] }[mood];
+  $("figureSay").textContent = { asleep: "z z z", goal: "goal!", hot: "too hot!", thirsty: "thirsty…", sip: "" }[mood];
+  $("intakeBar").style.width = Math.min(100, ml / GOAL_ML * 100) + "%";
+  $("glassWater").setAttribute("y", 126 - 56 * Math.min(1, ml / GOAL_ML));   // glass in the drawing: empty at 126, full at 70
+
+  // sliders follow the coaster unless the user is dragging one
+  if (d.drink_c != null && document.activeElement !== $("drink")) { $("drink").value = d.drink_c; $("drinkOut").textContent = d.drink_c.toFixed(0) + " °C"; }
+}
+
+async function pollWeather() {
+  try {
+    const w = weather = (await api("/api/weather?minutes=1")).latest;
+    if (w && w.apparent_temperature != null) { GOAL_ML = weatherBand(w.apparent_temperature)[1]; $("goalMl").textContent = GOAL_ML; }
+    if (w) $("outside").textContent = `Outside ${w.temperature_2m.toFixed(0)} °C · ${w.relative_humidity_2m.toFixed(0)} % humidity`;
+  } catch (e) {}                                     // no weather yet: leave the line as it is
+}
+
+async function pollLatest() {
+  try {
+    latest = await api(`/api/latest?device=${DEVICE}`);
+    render(latest);
+  } catch (e) {
+    $("state").textContent = "Server not reachable";
+    $("sub").textContent = "";
+    $("hero").classList.add("stale");
+  }
+}
+
+function showLastDrink(ev) {
+  const time = new Date(ev.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  $("lastDrink").textContent = `Last sip ${Math.round(ev.ml)} ml · ${time}`;
+}
+
+async function pollEvents() {
+  try {
+    const events = await api(`/api/events?device=${DEVICE}&since=${lastEventTs}`);
+    for (const ev of events) {
+      lastEventTs = Math.max(lastEventTs, ev.t);
+      if (ev.type === "ready") speak("Your drink is ready.");
+      if (ev.type === "drink" || ev.type === "emptied") {
+        lastDrinkMs = ev.t * 1000;
+        showLastDrink(ev);
+        gulp();
+        const total = Math.round((latest && latest.intake_ml) || 0);
+        speak(ev.type === "emptied" ? "Cup empty." : `Nice. ${Math.round(ev.ml)} millilitres. ${total} today.`);
+      }
+      if (ev.type === "refill") speak("Refilled.");
+    }
+  } catch (e) { /* shown by the latest poll */ }
+}
+
+async function loadToday() {
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  try {
+    const events = await api(`/api/events?device=${DEVICE}&since=${midnight / 1000}`);
+    const drinks = events.filter(e => e.type === "drink" || e.type === "emptied");
+    if (drinks.length) { showLastDrink(drinks.at(-1)); lastDrinkMs = drinks.at(-1).t * 1000; }
+  } catch (e) {}
+}
+
+function checkReminder() {
+  if ($("remind").getAttribute("aria-checked") !== "true") return;
+  const now = Date.now(), hour = new Date().getHours();
+  if (hour < 8 || hour >= 22) return;
+  if (now - lastDrinkMs > REMIND_AFTER_MS && now - lastRemindMs > REMIND_AFTER_MS) {
+    speak(reminderText());
+    toast(reminderText());
+    lastRemindMs = now;
+  }
+}
+
+async function send(cmd) {
+  try {
+    const r = await api("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd, device: DEVICE }) });
+    toast(`Sent: ${r.sent}`);
+  } catch (e) { toast(e.message); }
+}
+
+function setupSwitch(id, onChange) {
+  const el = $(id);
+  el.setAttribute("aria-checked", store.get(id) === "on" ? "true" : "false");
+  el.addEventListener("click", () => {
+    const on = el.getAttribute("aria-checked") !== "true";
+    el.setAttribute("aria-checked", String(on));
+    store.set(id, on ? "on" : "off");
+    onChange && onChange(on);
+  });
+}
+
+// phones only allow speech after a tap, so turning voice on also says hello
+setupSwitch("voice", on => on && speak("Voice on. I'll tell you when your drink is ready."));
+setupSwitch("remind", on => { if (on) lastRemindMs = Date.now(); });
+
+document.querySelectorAll("button[data-cmd]").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+  send(b.dataset.cmd);
+}));
+$("drink").addEventListener("input", e => $("drinkOut").textContent = e.target.value + " °C");
+$("drink").addEventListener("change", e => { send("d " + e.target.value); e.target.blur(); });
+const savedBright = store.get("bright");
+if (savedBright) { $("bright").value = savedBright; $("brightOut").textContent = savedBright; }
+$("bright").addEventListener("input", e => $("brightOut").textContent = e.target.value);
+$("bright").addEventListener("change", e => { store.set("bright", e.target.value); send("b " + e.target.value); });
+
+// ---------- music: the phone listens to the song and streams 8 bars + beat to the matrix ----------
+// The phone hears the song slightly later than it analyses it (DelayNode), so the lights,
+// which spend ~100 ms getting through server, broker and Wi-Fi, land on the beat.
+const EDGES_HZ = [60, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const player = $("player");
+let audioCtx = null, analyser = null, delayNode = null, outGain = null, freq = null;
+const peaks = new Array(8).fill(30);
+let bassAvg = 0, lastBeatMs = 0, beatPending = false, sending = false, bars = "00000000";
+// loudness now against the quietest and loudest this song has been: tells a verse from the chorus
+let loudNow = null, loudLo = 0, loudHi = 0, intensity = 3;
+const music = { bands: new Float32Array(8), bass: 0, beats: [-10, -10, -10], spin: 0, arm: 0, yaw: 0 };   // what the visualiser draws; beats = times of the last three
+function ripple() { music.beats.unshift(performance.now() / 1000); music.beats.length = 3; }
+
+function setupAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const src = audioCtx.createMediaElementSource(player);
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 512;
+  analyser.smoothingTimeConstant = 0.6;
+  delayNode = audioCtx.createDelay(1);
+  delayNode.delayTime.value = $("lag").value / 1000;
+  src.connect(analyser);
+  outGain = audioCtx.createGain();
+  src.connect(delayNode).connect(outGain).connect(audioCtx.destination);
+  freq = new Uint8Array(analyser.frequencyBinCount);
+}
+
+function analyse() {
+  analyser.getByteFrequencyData(freq);
+  const hzPerBin = audioCtx.sampleRate / analyser.fftSize;
+  const levels = [];
+  for (let b = 0; b < 8; b++) {
+    const lo = Math.max(1, Math.floor(EDGES_HZ[b] / hzPerBin));
+    const hi = Math.min(freq.length, Math.max(lo + 1, Math.floor(EDGES_HZ[b + 1] / hzPerBin)));
+    let sum = 0;
+    for (let i = lo; i < hi; i++) sum += freq[i];
+    levels.push(sum / (hi - lo));
+  }
+  // each band scales to its own recent peak, so quiet treble still moves
+  bars = levels.map((v, b) => {
+    peaks[b] = Math.max(v, peaks[b] * 0.995, 30);
+    music.bands[b] = Math.min(1, v / peaks[b]);
+    return Math.min(8, Math.round(8 * v / peaks[b]));
+  }).join("");
+  let loud = 0;
+  for (let i = 0; i < freq.length; i++) loud += freq[i];
+  loud /= freq.length;
+  if (loudNow == null) loudNow = loudLo = loudHi = loud;
+  loudNow += (loud - loudNow) * 0.015;                       // about a second of music
+  loudLo = Math.min(loudNow, loudLo + 0.01);                 // the two ends creep together over a minute or two
+  loudHi = Math.max(loudNow, loudHi - 0.01);
+  const plan = plans.get(songs[songAt]);
+  if (plan) {
+    // the song was mapped before it started; look a third of a second ahead so the lights land on time
+    intensity = plan.level[Math.min(plan.level.length - 1, Math.floor((player.currentTime + 0.3) / WIN))];
+  } else intensity = loudHi - loudLo < 12 ? 3 : Math.round(9 * (loudNow - loudLo) / (loudHi - loudLo));
+  const bass = levels[0] + levels[1];
+  if (bass > bassAvg * 1.35 && bass > 120 && performance.now() - lastBeatMs > 250) {
+    beatPending = true;
+    lastBeatMs = performance.now();
+    ripple();
+  }
+  bassAvg = bassAvg * 0.95 + bass * 0.05;
+  water.beat = music.bass = Math.min(1, bass / 400);
+}
+
+
+function musicFrame() {
+  if (player.paused) { bars = "00000000"; water.beat = music.bass = 0; music.bands.fill(0); return; }
+  analyse();
+  requestAnimationFrame(musicFrame);
+}
+
+// ~15 updates a second; a request still in flight is never queued behind, so the lights never lag further
+setInterval(async () => {
+  if (!audioCtx || player.paused || sending) return;
+  sending = true;
+  const beat = beatPending ? 1 : 0;
+  beatPending = false;
+  try {
+    await fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd: `m ${bars} ${beat} ${intensity}`, device: DEVICE }) });
+  } catch (e) {}
+  sending = false;
+}, 66);
+
+// ---------- song map: listen to the whole song before it plays, so the lights know what is coming ----------
+// Every half second of the song gets three numbers (loudness, brightness, bass). k-means sorts those
+// half seconds into three kinds (calm, building, climax) without being told what a chorus is. The lights
+// then follow that map: held back in calm parts, dimmed for two seconds before a climax, and let go
+// exactly when it arrives.
+const WIN = 0.5;
+const plans = new Map();   // song name -> { level: 0-9 for each half second, rank: 0 calm / 1 building / 2 climax, drops: [s] }
+
+function decodeSong(buf) {
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const tryRate = rate => new Promise((ok, no) => {
+    const done = new Ctx(1, 1, rate).decodeAudioData(buf.slice(0), ok, no);
+    if (done && done.catch) done.catch(no);
+  });
+  return tryRate(22050).catch(() => tryRate(44100));   // half rate halves the memory; some phones refuse it
+}
+
+function kmeans(rows, k) {
+  const byFirst = rows.map((_, i) => i).sort((a, b) => rows[a][0] - rows[b][0]);
+  let cents = Array.from({ length: k }, (_, j) => rows[byFirst[Math.floor((j + 0.5) * rows.length / k)]].slice());   // same start every time
+  const lab = new Uint8Array(rows.length);
+  for (let round = 0; round < 25; round++) {
+    rows.forEach((r, i) => {
+      let best = 0, bestD = Infinity;
+      cents.forEach((c, j) => { const d = r.reduce((sum, x, f) => sum + (x - c[f]) ** 2, 0); if (d < bestD) { bestD = d; best = j; } });
+      lab[i] = best;
+    });
+    cents = cents.map((c, j) => {
+      const mine = rows.filter((_, i) => lab[i] === j);
+      return mine.length ? c.map((_, f) => mine.reduce((sum, r) => sum + r[f], 0) / mine.length) : c;
+    });
+  }
+  return { lab, cents };
+}
+
+function mapSong(audio) {
+  const hop = Math.floor(audio.sampleRate * WIN), n = Math.floor(audio.length / hop);
+  const chans = Array.from({ length: audio.numberOfChannels }, (_, c) => audio.getChannelData(c));
+  const raw = [];
+  let low = 0, prev = 0;
+  for (let w = 0; w < n; w++) {
+    let e = 0, hf = 0, bass = 0;
+    for (let i = w * hop; i < (w + 1) * hop; i += 2) {        // every other sample is plenty
+      let x = 0;
+      for (const c of chans) x += c[i];
+      x /= chans.length;
+      e += x * x;
+      hf += (x - prev) * (x - prev);                          // fast changes: cymbals, voices, brightness
+      prev = x;
+      low += (x - low) * 0.08;                                // slow changes: bass
+      bass += low * low;
+    }
+    const db = v => 10 * Math.log10(v / (hop / 2) + 1e-9);
+    raw.push([db(e), db(hf), db(bass)]);
+  }
+  if (n < 12) return null;
+  const smooth = raw.map((_, i) => [0, 1, 2].map(f => {       // a few seconds either side, so one loud hit is not a chorus
+    let sum = 0, cnt = 0;
+    for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) { sum += raw[j][f]; cnt++; }
+    return sum / cnt;
+  }));
+  const loudSorted = smooth.map(r => r[0]).sort((a, b) => a - b);
+  const p5 = loudSorted[Math.floor(n * 0.05)], p95 = loudSorted[Math.floor(n * 0.95)];
+  const level = new Uint8Array(n), rank = new Uint8Array(n), drops = [];
+  if (p95 - p5 < 3) { level.fill(6); rank.fill(1); return { level, rank, drops }; }   // the same all the way through
+  const scaled = [0, 1, 2].map(f => {
+    const mean = smooth.reduce((sum, r) => sum + r[f], 0) / n;
+    const sd = Math.sqrt(smooth.reduce((sum, r) => sum + (r[f] - mean) ** 2, 0) / n) || 1;
+    return smooth.map(r => (r[f] - mean) / sd);
+  });
+  const { lab, cents } = kmeans(smooth.map((_, i) => [scaled[0][i], scaled[1][i], scaled[2][i]]), 3);
+  const order = [0, 1, 2].sort((a, b) => cents[a][0] - cents[b][0]);                  // quietest group first
+  const first = Array.from(lab, l => order.indexOf(l));
+  for (let i = 0; i < n; i++) {                                                       // a part has to last a few seconds
+    const votes = [0, 0, 0];
+    for (let j = Math.max(0, i - 4); j <= Math.min(n - 1, i + 4); j++) votes[first[j]]++;
+    rank[i] = votes.indexOf(Math.max(...votes));
+    const loud = Math.max(0, Math.min(1, (smooth[i][0] - p5) / (p95 - p5)));
+    level[i] = Math.round(9 * (0.45 * loud + 0.55 * rank[i] / 2));
+  }
+  for (let i = 6; i < n; i++) {
+    if (rank[i] !== 2 || rank[i - 1] === 2) continue;
+    let at = i, rise = -Infinity;                             // the exact half second where it gets loud
+    for (let j = Math.max(1, i - 3); j <= Math.min(n - 1, i + 3); j++) if (raw[j][0] - raw[j - 1][0] > rise) { rise = raw[j][0] - raw[j - 1][0]; at = j; }
+    drops.push(at * WIN);
+    for (let j = Math.max(0, at - 4); j < at; j++) level[j] = Math.min(level[j], 1);   // hold back for two seconds...
+    for (let j = at; j < Math.min(n, at + 4); j++) level[j] = 9;                       // ...then let go
+  }
+  return { level, rank, drops };
+}
+
+// The map is drawn as one smooth wave: higher where the song is more intense, lime through each
+// climax, and brighter up to the point the song has reached.
+function drawSongMap() {
+  const c = $("songMap"), plan = plans.get(songs[songAt]);
+  const w = c.width = c.clientWidth * 2, h = c.height = c.clientHeight * 2, g = c.getContext("2d");
+  g.clearRect(0, 0, w, h);
+  if (!plan || !w) return;
+  const n = plan.level.length, step = w / (n - 1);
+  const y = i => {                                    // average a few neighbours so the steps become a wave
+    let sum = 0, cnt = 0;
+    for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { sum += plan.level[j]; cnt++; }
+    return h - 3 - (h - 6) * (0.10 + 0.90 * sum / cnt / 9);
+  };
+  const wave = new Path2D();
+  wave.moveTo(0, h);
+  wave.lineTo(0, y(0));
+  for (let i = 1; i < n; i++) wave.quadraticCurveTo((i - 1) * step, y(i - 1), (i - 0.5) * step, (y(i - 1) + y(i)) / 2);
+  wave.lineTo(w, y(n - 1));
+  wave.lineTo(w, h);
+  wave.closePath();
+  const played = player.duration ? w * player.currentTime / player.duration : 0;
+  const paint = (x0, x1, style) => { if (x1 <= x0) return; g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, h); g.clip(); g.fillStyle = style; g.fill(wave); g.restore(); };
+  for (let i = 0; i < n; ) {                          // one run of the same kind at a time
+    let j = i;
+    while (j < n && (plan.rank[j] === 2) === (plan.rank[i] === 2)) j++;
+    const x0 = (i - 0.5) * step, x1 = (j - 0.5) * step, top = plan.rank[i] === 2;
+    paint(x0, Math.min(x1, played), top ? "#c9f560" : "rgba(255,255,255,0.9)");
+    paint(Math.max(x0, played), x1, top ? "rgba(201,245,96,0.5)" : "rgba(255,255,255,0.3)");
+    i = j;
+  }
+}
+
+async function planSong(name) {
+  drawSongMap();
+  if (plans.has(name)) return;
+  try {
+    const audio = await decodeSong(await (await fetch("/music/" + encodeURIComponent(name))).arrayBuffer());
+    const plan = mapSong(audio);
+    if (plan) plans.set(name, plan);
+  } catch (e) { /* the lights fall back to judging the song as it plays */ }
+  if (name === songs[songAt]) drawSongMap();
+}
+addEventListener("resize", drawSongMap);
+
+// the playlist is whatever audio files are in server/music on the Mac
+let songs = [], songAt = 0;
+function loadSong(i, autoplay) {
+  if (!songs.length) return toast("Tap Add songs first");
+  songAt = (i + songs.length) % songs.length;
+  store.set("song", songs[songAt]);
+  player.src = "/music/" + encodeURIComponent(songs[songAt]);
+  $("songLine").textContent = autoplay ? "Now dancing to" : `Song ${songAt + 1} of ${songs.length}`;
+  $("songTitle").textContent = songs[songAt].replace(/\.[^.]+$/, "");
+  $("seek").value = 0;
+  loudNow = null;   // each song is judged against itself
+  planSong(songs[songAt]);
+  if (autoplay) { setupAudio(); audioCtx.resume(); player.play(); }
+}
+async function refreshSongs(select) {
+  songs = await api("/api/songs");
+  if (!songs.length) { $("songLine").textContent = "No songs yet,"; $("songTitle").textContent = "tap Add songs"; return; }
+  loadSong(Math.max(0, songs.indexOf(select || store.get("song"))), false);
+}
+refreshSongs().catch(() => {});
+$("addSong").addEventListener("change", async e => {
+  let last = null, failed = 0;
+  for (const file of e.target.files) {
+    toast(`Uploading ${file.name}…`);
+    try {
+      const r = await fetch("/api/songs?name=" + encodeURIComponent(file.name), { method: "POST", body: file });
+      if (!r.ok) throw new Error((await r.json()).error);
+      last = file.name;
+    } catch (err) { failed++; toast(err.message || "Upload failed"); }
+  }
+  e.target.value = "";
+  if (last) { await refreshSongs(last); if (!failed) toast("Added. Press play"); }
+});
+$("prevBtn").addEventListener("click", () => loadSong(songAt - 1, true));
+$("nextBtn").addEventListener("click", () => loadSong(songAt + 1, true));
+player.addEventListener("ended", () => loadSong(songAt + 1, true));
+const fmt = t => isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00";
+function syncPlay() {
+  $("playBtn").classList.toggle("on", !player.paused);
+  $("playBtn").setAttribute("aria-label", player.paused ? "Play" : "Pause");
+  $("playIcon").setAttribute("d", player.paused ? "M9 5l14 9-14 9z" : "M7 5h5v18H7zM16 5h5v18h-5z");
+}
+for (const ev of ["play", "pause", "ended"]) player.addEventListener(ev, syncPlay);
+// The delay line still holds a moment of sound when the song stops. Left alone it stutters like a
+// jammed tape, so the output is closed on pause and opened again once fresh sound has come through.
+player.addEventListener("pause", () => {
+  if (!outGain) return;
+  outGain.gain.cancelScheduledValues(audioCtx.currentTime);
+  outGain.gain.setValueAtTime(0, audioCtx.currentTime);
+  setTimeout(() => { if (player.paused) audioCtx.suspend(); }, 60);
+});
+player.addEventListener("playing", () => {
+  if (!outGain) return;
+  audioCtx.resume();
+  const t = audioCtx.currentTime;
+  outGain.gain.cancelScheduledValues(t);
+  outGain.gain.setValueAtTime(0, t);
+  outGain.gain.setValueAtTime(1, t + delayNode.delayTime.value + 0.03);
+});
+$("playBtn").addEventListener("click", () => {
+  if (!player.getAttribute("src")) return loadSong(0, true);
+  if (player.paused) { $("songLine").textContent = "Now dancing to"; player.play(); } else player.pause();
+});
+player.addEventListener("timeupdate", () => {
+  drawSongMap();
+  $("tCur").textContent = fmt(player.currentTime);
+  $("tDur").textContent = fmt(player.duration);
+  if (player.duration && document.activeElement !== $("seek")) $("seek").value = 1000 * player.currentTime / player.duration;
+});
+$("seek").addEventListener("input", e => { if (player.duration) player.currentTime = e.target.value / 1000 * player.duration; });
+$("seek").addEventListener("change", e => e.target.blur());
+player.addEventListener("play", () => { setupAudio(); audioCtx.resume(); requestAnimationFrame(musicFrame); });
+$("lag").addEventListener("input", e => {
+  $("lagOut").textContent = e.target.value + " ms";
+  if (delayNode) delayNode.delayTime.value = e.target.value / 1000;
+});
+
+// ---------- the Today card is a tank of water, drawn flat by a three.js shader ----------
+// It fills with today's intake, ripples on a tap or a sip, and its waves dance to the music.
+const water = { target: 0.08, beat: 0, base: [0.169, 0.267, 0.780], tap: [0.5, 0.5, -10], time: () => performance.now() / 1000,
+  setLevel(f) { this.target = 0.08 + 0.80 * Math.max(0, Math.min(1, f)); } };
+
+const WATER_FRAG = `
+precision highp float;
+uniform vec2 uRes; uniform float uTime; uniform float uLevel; uniform float uBeat; uniform vec3 uTap; uniform vec3 uBase;
+float below(float y, float h) { return 1.0 - smoothstep(h - 1.5 / uRes.y, h + 1.5 / uRes.y, y); }
+float hash(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float aspect = uRes.x / uRes.y;
+  vec2 p = vec2(uv.x * aspect, uv.y);
+  float age = uTime - uTap.z;
+  vec2 tap = vec2(uTap.x * aspect, uTap.y);
+
+  // a tap or a sip sends a wave along the surface, and the music makes every wave taller
+  float kick = 0.035 * sin(26.0 * abs(p.x - tap.x) - age * 9.0) * exp(-age * 1.6) * exp(-pow(abs(p.x - tap.x) - age * 0.5, 2.0) * 6.0);
+  float amp = 1.0 + 2.5 * uBeat;
+  float h1 = uLevel + 0.035 + amp * 0.022 * sin(p.x * 4.0 + uTime * 0.7) + kick * 0.5;
+  float h2 = uLevel + 0.015 + amp * 0.020 * sin(p.x * 5.5 - uTime * 1.0 + 1.7) + kick * 0.8;
+  float h3 = uLevel + amp * (0.016 * sin(p.x * 7.0 + uTime * 1.5 + 4.0) + 0.006 * sin(p.x * 15.0 - uTime * 2.3)) + kick;
+
+  vec3 col = uBase;                                             // the card's colour, three shades lighter for the water
+  col = mix(col, mix(uBase, vec3(1.0), 0.05), below(uv.y, h1));
+  col = mix(col, mix(uBase, vec3(1.0), 0.10), below(uv.y, h2));
+  col = mix(col, mix(uBase, vec3(1.0), 0.16), below(uv.y, h3));
+  col = mix(col, vec3(1.0), 0.9 * (1.0 - smoothstep(0.0, 2.0 / uRes.y, abs(uv.y - h3) - 1.0 / uRes.y)));
+
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    float t = fract(uTime * (0.05 + 0.05 * hash(fi)) + hash(fi + 20.0));
+    vec2 c = vec2((hash(fi + 40.0) + 0.015 * sin(uTime * 2.0 + fi * 2.0)) * aspect, t * (h3 - 0.03));
+    float r = 0.012 + 0.016 * hash(fi + 60.0);
+    float ring = 1.0 - smoothstep(0.0, 2.0 / uRes.y, abs(length(p - c) - r) - 0.8 / uRes.y);
+    col = mix(col, vec3(1.0), 0.75 * ring * below(uv.y, h3 - r));
+  }
+  float rr = age * 0.45;
+  float ring = 1.0 - smoothstep(0.0, 2.5 / uRes.y, abs(length(p - tap) - rr) - 1.0 / uRes.y);
+  col = mix(col, vec3(0.788, 0.961, 0.376), ring * exp(-age * 2.2) * step(age, 2.5));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// the Music view: a record player in 3D, ray-marched in one shader. The record turns while a song
+// plays, the arm swings onto it and tracks inwards with the song, each beat sends a lime ring across
+// the grooves and lifts the lid a little, and the speaker grille is the coaster's 8x8 matrix.
+const VIZ_FRAG = `
+precision highp float;
+uniform vec2 uRes; uniform float uTime; uniform float uCols[8]; uniform vec3 uBeats; uniform float uBass; uniform float uSpin; uniform float uArm; uniform float uYaw;
+const vec3 REC = vec3(-0.28, 0.03, 0.02);
+const vec3 PIV = vec3(0.72, 0.0, -0.42);
+float sdBox(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
+float sdCyl(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) - h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
+float sdCap(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)) - r; }
+float colH(float x) { float v = 0.0; for (int i = 0; i < 8; i++) v += uCols[i] * (1.0 - step(0.5, abs(float(i) - x))); return v; }
+float punch() { return exp(-(uTime - uBeats.x) * 6.0); }
+vec3 lidSpace(vec3 p) {
+  vec3 q = p - vec3(0.0, 0.0, -0.72);
+  float t = 0.20 + 0.03 * punch(), c = cos(t), s = sin(t);
+  q.yz = vec2(c * q.y - s * q.z, s * q.y + c * q.z);
+  return q;
+}
+vec2 opU(vec2 a, vec2 b) { return a.x < b.x ? a : b; }
+vec2 map(vec3 p) {
+  vec2 d = vec2(p.y + 0.44, 0.0);                                                               // floor
+  d = opU(d, vec2(sdBox(p - vec3(0.0, -0.22, 0.0), vec3(1.0, 0.22, 0.72), 0.04), 1.0));         // case
+  d = opU(d, vec2(sdBox(lidSpace(p) - vec3(0.0, 0.68, -0.045), vec3(1.0, 0.68, 0.045), 0.03), 2.0));   // lid
+  vec3 r = p - REC;
+  d = opU(d, vec2(sdCyl(r, 0.60, 0.014), 3.0));                                                 // record
+  d = opU(d, vec2(sdCyl(r - vec3(0.0, 0.03, 0.0), 0.018, 0.03), 4.0));                          // spindle
+  d = opU(d, vec2(sdCyl(p - PIV - vec3(0.0, 0.06, 0.0), 0.075, 0.06), 4.0));                    // arm pivot
+  vec3 dir = vec3(-sin(uArm), 0.0, cos(uArm));
+  vec3 top = PIV + vec3(0.0, 0.15, 0.0), head = PIV + vec3(0.0, 0.07, 0.0) + dir * 0.8;
+  d = opU(d, vec2(sdCap(p, top - dir * 0.16, head + vec3(0.0, 0.03, 0.0), 0.016), 4.0));        // arm
+  d = opU(d, vec2(sdCap(p, top - dir * 0.20, top - dir * 0.12, 0.034), 4.0));                   // counterweight
+  d = opU(d, vec2(sdCap(p, head - dir * 0.07, head + dir * 0.02, 0.034), 5.0));                 // cartridge
+  d = opU(d, vec2(sdCyl(p - vec3(0.80, 0.035, 0.50), 0.06, 0.035), 4.0));                       // knobs
+  d = opU(d, vec2(sdCyl(p - vec3(0.60, 0.035, 0.50), 0.06, 0.035), 4.0));
+  return d;
+}
+void main() {
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  float yaw = 0.5 + uYaw + 0.06 * sin(uTime * 0.4), pitch = 0.52;
+  vec3 ta = vec3(0.0, 0.30, -0.1);
+  vec3 ro = ta + 5.5 * vec3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
+  vec3 fw = normalize(ta - ro), rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0))), up = cross(rt, fw);
+  vec3 rd = normalize(fw * 1.7 + rt * uv.x + up * uv.y);
+  vec3 bg = vec3(0.169, 0.267, 0.780), paper = vec3(0.925, 0.918, 0.894), ink = vec3(0.075, 0.105, 0.360), lime = vec3(0.788, 0.961, 0.376);
+  vec3 col = bg;
+  float t = 0.0, id = -1.0;
+  for (int i = 0; i < 80; i++) {
+    vec2 m = map(ro + rd * t);
+    if (m.x < 0.0012 * t) { id = m.y; break; }
+    t += m.x;
+    if (t > 12.0) break;
+  }
+  if (id > -0.5) {
+    vec3 p = ro + rd * t;
+    vec2 e = vec2(0.0015, 0.0);
+    vec3 n = normalize(vec3(map(p + e.xyy).x - map(p - e.xyy).x, map(p + e.yxy).x - map(p - e.yxy).x, map(p + e.yyx).x - map(p - e.yyx).x));
+    float dif = max(dot(n, normalize(vec3(0.45, 0.9, 0.55))), 0.0);
+    float tone = 0.62 + 0.19 * step(0.25, dif) + 0.19 * step(0.7, dif);      // three flat tones, like a print
+    vec3 base = paper;
+    if (id < 0.5) {                                                           // floor: only the shadow shows
+      float d2 = length(max(abs(p.xz - vec2(0.06, -0.06)) - vec2(1.0, 0.76), 0.0));
+      base = bg * (1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.45, d2)));
+      tone = 1.0;
+    } else if (id < 1.5) {                                                    // case; the grille is the coaster's matrix
+      if (n.z > 0.5 && abs(p.x) < 0.84 && abs(p.y + 0.22) < 0.15) {
+        vec2 g = vec2((p.x + 0.84) / 0.21, (p.y + 0.37) / 0.0375), c = floor(g), f = fract(g);
+        float lit = step(c.y + 0.5, colH(c.x));
+        float segm = step(0.10, f.x) * step(f.x, 0.90) * step(0.22, f.y) * step(f.y, 0.78);
+        base = mix(ink, mix(ink * 2.1, mix(vec3(1.0), lime, step(5.5, c.y)), lit), segm);
+        tone = mix(tone, 1.0, lit * segm);
+      }
+    } else if (id < 2.5) {                                                    // lid, lined in blue
+      vec3 q = lidSpace(p);
+      if (q.z > -0.02 && abs(q.x) < 0.93 && q.y > 0.07 && q.y < 1.29) base = vec3(0.230, 0.360, 0.890);
+    } else if (id < 3.5) {                                                    // record
+      vec2 rp = p.xz - REC.xz;
+      float rr = length(rp), ang = atan(rp.y, rp.x);
+      base = ink * (0.85 + 0.15 * sin(rr * 240.0));
+      base += 0.22 * pow(abs(cos(ang - 0.9)), 24.0) * smoothstep(0.2, 0.3, rr);          // light across the grooves
+      vec3 age = uTime - uBeats;
+      float ring = max(max((1.0 - smoothstep(0.0, 0.012, abs(rr - 0.2 - age.x * 0.45))) * exp(-age.x * 2.5),
+                           (1.0 - smoothstep(0.0, 0.012, abs(rr - 0.2 - age.y * 0.45))) * exp(-age.y * 2.5)),
+                           (1.0 - smoothstep(0.0, 0.012, abs(rr - 0.2 - age.z * 0.45))) * exp(-age.z * 2.5));
+      base = mix(base, lime, 0.8 * ring);
+      if (rr < 0.20 + 0.015 * punch()) {
+        base = lime;
+        if (abs(rr - 0.175) < 0.006) base = ink;
+        if (length(rp - 0.11 * vec2(cos(uSpin), sin(uSpin))) < 0.028) base = ink;      // a dot that shows it turning
+      }
+      tone = 0.8 + 0.2 * tone;
+    } else if (id < 4.5) base = vec3(1.0);
+    else base = lime;
+    col = base * tone;
+  }
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// one full-canvas shader; `update` sets its uniforms each frame, and it only draws while `active`
+function shaderCanvas(canvas, frag, uniforms, update, active, maxDpr = 2) {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "low-power" }); }
+  catch (e) { return; }   // the plain blue behind it stays
+  renderer.setPixelRatio(Math.min(devicePixelRatio, maxDpr));
+  uniforms.uRes = { value: new THREE.Vector2() };
+  uniforms.uTime = { value: 0 };
+  const scene = new THREE.Scene();
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms, fragmentShader: frag, vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }" })));
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let w = 0, h = 0;
+  const frame = () => {
+    if (active() && canvas.clientWidth) {
+      if (canvas.clientWidth !== w || canvas.clientHeight !== h) {
+        w = canvas.clientWidth; h = canvas.clientHeight;
+        renderer.setSize(w, h, false);
+        renderer.getDrawingBufferSize(uniforms.uRes.value);
+      }
+      uniforms.uTime.value = still ? 0 : water.time();
+      update(uniforms, still);
+      renderer.render(scene, camera);
+    }
+    still ? setTimeout(frame, 2000) : requestAnimationFrame(frame);
+  };
+  frame();
+}
+
+function startShaders() {
+  shaderCanvas($("water"), WATER_FRAG,
+    { uLevel: { value: 0.08 }, uBeat: { value: 0 }, uTap: { value: new THREE.Vector3(0.5, 0.5, -10) }, uBase: { value: new THREE.Vector3(0.169, 0.267, 0.780) } },
+    (u, still) => {
+      u.uLevel.value += (water.target - u.uLevel.value) * (still ? 1 : 0.04);
+      const b = u.uBase.value, k = still ? 1 : 0.06;
+      b.set(b.x + (water.base[0] - b.x) * k, b.y + (water.base[1] - b.y) * k, b.z + (water.base[2] - b.z) * k);
+      u.uBeat.value += ((still ? 0 : water.beat) - u.uBeat.value) * 0.25;
+      if (!still) u.uTap.value.set(...water.tap);
+    }, () => !document.body.classList.contains("music"));
+  shaderCanvas($("viz"), VIZ_FRAG,
+    { uCols: { value: [0, 0, 0, 0, 0, 0, 0, 0] }, uBeats: { value: new THREE.Vector3(-10, -10, -10) }, uBass: { value: 0 }, uSpin: { value: 0 }, uArm: { value: 0 }, uYaw: { value: 0 } },
+    u => {
+      for (let i = 0; i < 8; i++) u.uCols.value[i] = +bars[i];
+      u.uBass.value += (music.bass - u.uBass.value) * 0.3;
+      if (!player.paused) music.spin += 0.058;                                  // 33 rpm at 60 frames a second
+      const arm = player.paused ? 0 : 0.62 + 0.30 * (player.currentTime / (player.duration || 1));
+      music.arm += (arm - music.arm) * 0.06;
+      u.uSpin.value = music.spin;
+      u.uArm.value = music.arm;
+      u.uYaw.value += (music.yaw - u.uYaw.value) * 0.2;
+      u.uBeats.value.set(...music.beats);
+    }, () => document.body.classList.contains("music"), 1.5);   // ray-marching is heavy, so fewer pixels
+}
+$("today").addEventListener("pointerdown", e => {
+  const b = $("today").getBoundingClientRect();
+  water.tap = [(e.clientX - b.left) / b.width, 1 - (e.clientY - b.top) / b.height, water.time()];
+});
+// drag sideways to turn the record player; a tap sends a ring across the record
+let dragX = null, dragged = false;
+$("viz").addEventListener("pointerdown", e => { dragX = e.clientX; dragged = false; });
+$("viz").addEventListener("pointermove", e => {
+  if (dragX == null) return;
+  if (Math.abs(e.clientX - dragX) > 3) dragged = true;
+  music.yaw = Math.max(-0.9, Math.min(0.9, music.yaw - (e.clientX - dragX) * 0.008));
+  dragX = e.clientX;
+});
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) $("viz").addEventListener(ev, e => {
+  if (dragX != null && !dragged && ev === "pointerup") ripple();
+  dragX = null;
+});
+// loaded after the page so a slow or missing CDN never blocks the app
+const three = document.createElement("script");
+three.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
+three.onload = startShaders;
+document.head.appendChild(three);
+
+// ---------- tabs ----------
+function showView(name, animate) {
+  const btn = document.querySelector(`.tabs button[data-view="${name}"]`), lens = $("lens"), box = btn.getBoundingClientRect();
+  document.documentElement.style.setProperty("--fx", box.left + box.width / 2 + "px");
+  document.documentElement.style.setProperty("--fy", box.top + box.height / 2 + "px");
+  document.body.classList.toggle("music", name === "Music");
+  for (const v of document.querySelectorAll(".view")) v.classList.toggle("on", v.id === "view" + name);
+  if (name === "Music") drawSongMap();   // its canvas has no size while the view is hidden
+  for (const t of document.querySelectorAll(".tabs button")) t.setAttribute("aria-selected", String(t === btn));
+  lens.style.transform = `translateX(${btn.offsetLeft}px)`;
+  lens.style.width = btn.offsetWidth + "px";
+  if (animate) { lens.classList.remove("move"); void lens.offsetWidth; lens.classList.add("move"); scrollTo(0, 0); }
+  store.set("view", name);
+}
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view, true)));
+showView(store.get("view") === "Music" ? "Music" : "Home", false);
+addEventListener("resize", () => showView(document.body.classList.contains("music") ? "Music" : "Home", false));
+
+// the drawn figure takes a sip whenever the coaster logs one
+function gulp() {
+  water.tap = [0.62, water.target, water.time()];
+  const f = $("figure");
+  f.classList.remove("gulp");
+  void f.getBBox();   // restart the animation
+  f.classList.add("gulp");
+}
+$("figure").addEventListener("click", gulp);
+
+loadToday();
+pollLatest(); pollEvents();
+setInterval(pollLatest, 2000);
+pollWeather(); setInterval(pollWeather, 300000);
+setInterval(pollEvents, 3000);
+setInterval(checkReminder, 30000);
+</script>
+</body>
+</html>
