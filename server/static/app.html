@@ -231,7 +231,7 @@
 
   <div class="card hero stale" id="hero">
     <div>
-      <div class="label">Cup temperature</div>
+      <div class="label" id="tempLabel">Drink temperature</div>
       <div class="temp num" id="temp">--<sup>°C</sup></div>
       <div class="label num" id="outside"></div>
     </div>
@@ -373,7 +373,8 @@ async function api(path, opts) {
 }
 
 function render(d) {
-  const temp = d.ir_object_c;
+  const temp = d.water_est_c ?? d.ir_object_c;   // the coaster's estimate of the drink; the wall reading until it has one
+  $("tempLabel").textContent = d.water_est_c != null ? "Drink temperature" : "Cup temperature";
   const online = d.online;
   $("hero").classList.toggle("stale", !online);
   $("hero").style.setProperty("--hero", tempColor(temp));

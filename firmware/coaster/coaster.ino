@@ -1,6 +1,8 @@
 // Sip smart coaster – main firmware
 // Load cell (HX711), IR thermometer (MLX90614), optional DS18B20 probe, 8x8 WS2812B matrix.
 // Publishes one JSON reading per second and a JSON event whenever the cup weight changes.
+// Estimates the drink's temperature from outside with the soft sensor from analysis/cooling.py
+// and counts down until it is drinkable.
 //
 // Libraries: PubSubClient, HX711 (Bogdan Necula), Adafruit MLX90614,
 //            OneWire, DallasTemperature, Adafruit NeoMatrix (+ GFX, NeoPixel)
@@ -50,7 +52,7 @@ const float LIFTED_BELOW_G  = 20;   // less than this on the plate = cup is off
 const float STEP_G          = 8;    // smaller changes are noise, condensation or a nudge
 const float STABLE_SPREAD_G = 2;    // max-min over the last second
 const unsigned long HIST_EVERY_MS = 10000;
-const int HIST_N            = 13;   // 2 minutes of IR readings for the cooling rate
+const int HIST_N            = 13;   // 2 minutes of wall readings, for how fast the wall is changing
 
 HX711 scale;
 Adafruit_MLX90614 mlx;
@@ -67,9 +69,7 @@ long  hxOffset = 0;
 float hxFactor = 0;      // raw counts per gram; 0 = not calibrated yet
 float cupGrams = 0;      // empty cup; 0 = not set
 float intakeMl = 0;
-// shortcut: compared with the IR reading of the glass wall, which runs up to 20 C below the water;
-// the soft sensor in analysis/cooling.py estimates the water itself
-float drinkC = 60;
+float drinkC = 60;       // compared with the estimated drink temperature, not the wall
 uint8_t brightness = 20;
 long  intakeDay = 0;     // YYYYMMDD (London) the total belongs to
 
@@ -85,7 +85,7 @@ float settledWeight = NAN;    // last stable weight with the cup on
 bool  wasLifted = false;
 unsigned long lastSend = 0, lastMqttTry = 0;
 
-// cup temperature every 10 s while the cup is on, for the countdown
+// wall reading every 10 s while the cup is on, for the soft sensor
 float hist[HIST_N];
 int histLen = 0, histPos = 0;
 unsigned long lastHist = 0, smileUntil = 0;
@@ -119,6 +119,7 @@ void nextScene() {
   musSceneAt = millis();
 }
 float etaMin = NAN;     // last countdown shown, published so the phone app can show it too
+float waterEst = NAN;   // estimated drink temperature, published as water_est_c
 
 // ---------- 3x5 font for "+150" ----------
 const char FONT_CHARS[] = "0123456789+-. MLC";
@@ -313,28 +314,54 @@ void drawNumber(int n, uint16_t color) {
   else { drawSmallChar(0, 1, '0' + n / 10, color); drawSmallChar(4, 1, '0' + n % 10, color); }
 }
 
-// Minutes until the cup reaches drinkC, from Newton's law of cooling fitted
-// to the oldest and newest of the last 2 minutes of readings; -1 = no estimate.
-float minutesToDrink(const float* h, int len, int pos, float ambient) {
-  if (len < HIST_N || isnan(ambient)) return -1;
-  float a = h[pos] - ambient;                          // oldest (buffer is full)
-  float b = h[(pos + HIST_N - 1) % HIST_N] - ambient;  // newest
-  float target = drinkC - ambient;
-  if (target <= 0 || b <= target || a <= b) return -1; // room too warm, already there, or not cooling
-  float k = logf(a / b) / ((HIST_N - 1) * HIST_EVERY_MS / 60000.0f);
-  return logf(b / target) / k;
+// Soft sensor and countdown, both fitted in analysis/cooling.py to cooling runs with a probe in the water.
+// The wall reads up to 20 C below the drink and lags behind it; how fast the wall is still changing
+// tells the model how far behind it is. The volume, from the weight, sets how fast the drink cools.
+
+// How fast the wall reading changes, in C per minute: least squares over the stored readings.
+float irSlope() {
+  float sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (int i = 0; i < histLen; i++) {
+    float x = i * HIST_EVERY_MS / 60000.0f, y = hist[(histPos - histLen + i + HIST_N) % HIST_N];
+    sx += x; sy += y; sxx += x * x; sxy += x * y;
+  }
+  return (histLen * sxy - sx * sy) / (histLen * sxx - sx * sx);
+}
+
+// Drink in the cup, in units of 100 ml; 300 ml until the empty cup has been saved with the e command.
+float volume100() {
+  if (cupGrams <= 0 || isnan(weightNow)) return 3;
+  return constrain((weightNow - cupGrams) / 100.0f, 0.0f, 6.0f);
+}
+
+// Estimated drink temperature in C; NAN until there are 30 s of readings.
+float estimateWaterC() {
+  if (histLen < 3 || isnan(irObject) || isnan(irAmbient)) return NAN;
+  float slope = constrain(irSlope(), -1.5f, 3.5f);   // the range the model was trained on
+  return 1.7724f * slope + 1.5034f * irObject - 0.5850f * irAmbient - 0.3819f * volume100() + 0.0872f;
+}
+
+// Minutes until the drink cools to drinkC, by Newton's law with the cooling constant learned
+// for the hot part of a run; -1 = no estimate.
+float minutesToDrink(float water) {
+  float k = 0.0476f - 0.000045f * volume100() * 100;   // per minute
+  float target = drinkC - irAmbient;
+  if (histLen < HIST_N || isnan(water) || target <= 0 || water <= drinkC) return -1;
+  return logf((water - irAmbient) / target) / k;
 }
 
 void trackCooling(bool cupOn) {
-  if (!cupOn || isnan(irObject)) { histLen = 0; wasHot = false; return; }
-  if (histLen == 0 || millis() - lastHist >= HIST_EVERY_MS) {
+  if (!cupOn || isnan(irObject)) { histLen = 0; wasHot = false; waterEst = NAN; lastHist = millis(); return; }
+  if (millis() - lastHist >= HIST_EVERY_MS) {   // first reading 10 s after the cup goes on, once the wall reading has settled
     lastHist = millis();
     hist[histPos] = irObject;
     histPos = (histPos + 1) % HIST_N;
     if (histLen < HIST_N) histLen++;
   }
-  if (irObject > drinkC + 1) wasHot = true;   // 1 C margin so noise near the line can't retrigger
-  else if (wasHot && irObject <= drinkC) {
+  waterEst = estimateWaterC();
+  if (histLen < HIST_N) return;                 // hot and ready are decided on a full 2 minutes of readings
+  if (waterEst > drinkC + 1) wasHot = true;     // 1 C margin so noise near the line can't retrigger
+  else if (wasHot && waterEst <= drinkC) {
     wasHot = false;
     smileUntil = millis() + 15000;
     publishEvent("ready", weightNow, weightNow);   // the phone app speaks on this
@@ -342,22 +369,23 @@ void trackCooling(bool cupOn) {
 }
 
 // Priority: smiley when the drink just became drinkable, countdown while it is hot,
-// the cup temperature while a cup is on, otherwise the intake ring.
+// the drink temperature while a cup is on, otherwise the intake ring.
 void drawIdle() {
   // Before the scale is calibrated there is no way to tell, so assume a cup is on and show the temperature.
   bool cupOn = hxFactor == 0 || (!isnan(weightNow) && weightNow > LIFTED_BELOW_G);
   trackCooling(cupOn);
   if ((long)(musicUntil - millis()) > 0) return;   // music bars own the matrix while they stream
   matrix.fillScreen(0);
-  float mins = wasHot ? minutesToDrink(hist, histLen, histPos, irAmbient) : -1;
+  float mins = wasHot ? minutesToDrink(waterEst) : -1;
   etaMin = mins >= 0 ? mins : NAN;
+  float shown = isnan(waterEst) ? irObject : waterEst;   // the wall reading for the first 30 s
   if ((long)(smileUntil - millis()) > 0) {
     drawSmile();
   } else if (mins >= 0) {
-    drawNumber((int)ceilf(mins), tempColor(irObject));
-    if (millis() / 1000 % 2) matrix.drawFastHLine(2, 7, 4, tempColor(irObject));  // blinking bar = minutes, not degrees
-  } else if (cupOn && !isnan(irObject)) {
-    drawNumber((int)lroundf(irObject), tempColor(irObject));
+    drawNumber((int)ceilf(mins), tempColor(shown));
+    if (millis() / 1000 % 2) matrix.drawFastHLine(2, 7, 4, tempColor(shown));  // blinking bar = minutes, not degrees
+  } else if (cupOn && !isnan(shown)) {
+    drawNumber((int)lroundf(shown), tempColor(shown));
   } else {
     int lit = constrain((int)(intakeMl / DAILY_GOAL_ML * RING_N + 0.5f), 0, RING_N);
     for (int i = 0; i < lit; i++) matrix.drawPixel(RING[i][0], RING[i][1], matrix.Color(60, 120, 255));
@@ -539,8 +567,8 @@ void handleCommand(String line) {
   } else if (cmd == 'p') {
     Serial.printf("offset %ld  factor %.3f  cup %.1f g  weight %.1f g  intake %.0f ml (day %ld)\n",
                   hxOffset, hxFactor, cupGrams, weightNow, intakeMl, intakeDay);
-    Serial.printf("IR object %.2f  IR ambient %.2f  probe %.2f  MQTT %s\n",
-                  irObject, irAmbient, probeC, mqtt.connected() ? "up" : "down");
+    Serial.printf("IR object %.2f  IR ambient %.2f  estimate %.1f  probe %.2f  MQTT %s\n",
+                  irObject, irAmbient, waterEst, probeC, mqtt.connected() ? "up" : "down");
     Serial.printf("IP %s  (DDP pixels on UDP port %d)\n", WiFi.localIP().toString().c_str(), DDP_PORT);
   } else if (cmd == 's') {
     smileUntil = millis() + 5000;
@@ -601,6 +629,7 @@ void publishReading() {
   addField(msg, sizeof(msg), "ir_object_c", irObject, 2);
   addField(msg, sizeof(msg), "ir_ambient_c", irAmbient, 2);
   if (hasProbe) addField(msg, sizeof(msg), "water_c", probeC, 2);
+  addField(msg, sizeof(msg), "water_est_c", waterEst, 1);
   addField(msg, sizeof(msg), "intake_ml", intakeMl, 0);
   addField(msg, sizeof(msg), "eta_min", etaMin, 1);
   addField(msg, sizeof(msg), "drink_c", drinkC, 1);

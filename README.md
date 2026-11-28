@@ -3,8 +3,9 @@
 Sensing and Internet of Things coursework, Dyson School of Design Engineering, Imperial College London.
 
 A coaster that weighs the drink with a load cell and measures the outside of the glass with an infrared
-thermometer. Cooling experiments with a probe in the water as ground truth train a soft sensor that
-estimates the drink's temperature from outside and predicts when it will be ready (`analysis/cooling.py`).
+thermometer. Cooling experiments with a probe in the water as ground truth train a soft sensor
+(`analysis/cooling.py`); the firmware runs it to estimate the drink's temperature from outside and
+count down until it is ready.
 The coaster shows its state on an 8×8 LED matrix under the glass and in a phone web app, which also
 speaks reminders and plays music with a matching light show.
 
@@ -32,6 +33,7 @@ load cell + HX711, MLX90614 IR thermometer, DS18B20 probe (experiments only)
 | `server/static/` | `index.html` dashboard, `experiment.html` one experiment, `app.html` phone app |
 | `server/ddp_demo.py` | Sends a moving colour wave to the matrix over DDP, to test network pixels |
 | `analysis/cooling.py` | Cooling-run analysis: Newton's law fits, soft sensor for water temperature (leave-one-run-out), countdown, model comparison, figures |
+| `analysis/replay_firmware.py` | Feeds the recorded runs through the firmware's own soft-sensor, countdown and ready code and checks that it says ready near 60 °C |
 | `data/cooling/` | Recorded runs, one CSV each: `run<N>_<volume>ml.csv`, plus `other_cup_run12.csv` (a second glass) and `cold_run13.csv` (cold water) |
 | `hardware/` | Enclosure as code: `python3 hardware/sip_parts.py` writes STL files for the base, tray, spacer, top plate and IR clip, using the small modeller in `sdfcad.py` (needs numpy) |
 
@@ -48,7 +50,8 @@ load cell + HX711, MLX90614 IR thermometer, DS18B20 probe (experiments only)
    empty cup on → `e`. Values are kept in flash across restarts. `p` prints status; the other commands
    are listed at the top of `coaster.ino`.
 6. Analysis: `pip3 install numpy matplotlib scikit-learn && python3 analysis/cooling.py` prints the results
-   and writes the figures to `report/figs/`.
+   and writes the figures to `report/figs/`. `python3 analysis/replay_firmware.py` replays the recorded runs
+   through the firmware code (needs a C++ compiler).
 
 The weather is fetched from Open-Meteo (no key needed) every ten minutes; set `LATITUDE` and `LONGITUDE`
 at the top of `server/dashboard.py` to where the coaster is.
@@ -65,8 +68,9 @@ at the top of `server/dashboard.py` to where the coaster is.
 ## MQTT messages
 
 `coaster/<id>/sensors`, once per second:
-`{"device","ts","weight_g","ir_object_c","ir_ambient_c","water_c","intake_ml","eta_min","drink_c"}`
-(missing values are `null`; `water_c` only when the probe is connected; `eta_min` is the countdown in minutes).
+`{"device","ts","weight_g","ir_object_c","ir_ambient_c","water_c","water_est_c","intake_ml","eta_min","drink_c"}`
+(missing values are `null`; `water_c` only when the probe is connected; `water_est_c` is the soft sensor's
+estimate of the drink; `eta_min` is the countdown in minutes).
 
 `coaster/<id>/events`, when the cup's resting weight changes by 8 g or more, or the drink becomes drinkable:
 `{"device","ts","type","ml","before_g","after_g","lifted","intake_ml"}` with `type` = `drink`, `emptied`

@@ -88,7 +88,7 @@ WEATHER_URL = (f"https://api.open-meteo.com/v1/forecast?latitude={LATITUDE}&long
 WEATHER_EVERY_S = 600      # the service updates every 15 minutes
 
 FIELDS = ["water_c", "weight_g", "ir_object_c", "ir_ambient_c"]
-EXTRA_FIELDS = ["intake_ml", "eta_min", "drink_c"]   # only in the raw JSON, not columns
+EXTRA_FIELDS = ["intake_ml", "eta_min", "drink_c", "water_est_c"]   # only in the raw JSON, not columns
 
 
 class ApiError(Exception):
