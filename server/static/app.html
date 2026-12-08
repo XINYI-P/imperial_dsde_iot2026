@@ -84,11 +84,13 @@
   @keyframes drip { 0%, 40% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .figure, .figure * { animation: none !important; } }
 
-  .hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; transition: opacity 0.8s ease; }
+  .hero { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 138px; transition: opacity 0.8s ease; }
   .hero.stale { opacity: 0.5; }
-  .temp { font: 600 56px/1 Poppins, Inter, sans-serif; letter-spacing: -0.04em; color: var(--hero); transition: color 0.8s ease; white-space: nowrap; }
+  .temp { font: 600 56px/1 Poppins, Inter, sans-serif; letter-spacing: -0.04em; color: var(--hero); transition: color 0.8s ease; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .temp sup { font-size: 20px; font-weight: 400; vertical-align: top; position: relative; top: 6px; margin-left: 2px; }
-  .hero .text { text-align: right; }
+  .hero > div:first-child { flex: none; width: 142px; }   /* fixed, so the text beside it does not re-wrap as the digits change */
+  .hero .label { white-space: nowrap; }
+  .hero .text { text-align: right; flex: 1; min-width: 0; }
   .state { font-size: 26px; line-height: 1.05; color: var(--blue); }
   .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
 
@@ -412,13 +414,13 @@ function render(d) {
   else if (cupOff) state = "Place your glass";
   else if (d.eta_min != null) {
     state = `Ready in about ${Math.max(1, Math.ceil(d.eta_min))} min`;
-    sub = `Too hot · drinkable at ${drinkC.toFixed(0)} °C`;
+    sub = `Too hot · drinkable at ${drinkC.toFixed(0)}\u00a0°C`;
   } else if (temp != null && temp > drinkC + 1) {
     state = "Too hot";
     sub = "Working out the countdown…";
   } else if (temp != null && temp > (d.ir_ambient_c ?? 20) + 8) {
     state = "Ready to drink";
-    sub = `Below ${drinkC.toFixed(0)} °C`;
+    sub = `Below ${drinkC.toFixed(0)}\u00a0°C`;
   } else state = "Cup is cool";
   $("state").textContent = state;
   $("sub").textContent = sub;
