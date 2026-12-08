@@ -246,7 +246,7 @@
       <button class="switch" id="voice" role="switch" aria-checked="false" aria-label="Speak updates"></button>
     </div>
     <div class="row">
-      <div><b>Drink reminders</b><small>If nothing for 60 min, 08:00–22:00</small></div>
+      <div><b>Drink reminders</b><small>If nothing for 15 min, 08:00–22:00</small></div>
       <button class="switch" id="remind" role="switch" aria-checked="false" aria-label="Drink reminders"></button>
     </div>
   </div>
@@ -336,7 +336,7 @@ function reminderText() {
   const t = weather && weather.apparent_temperature;
   return t == null ? "Time for a drink of water." : weatherBand(t)[2];
 }
-const REMIND_AFTER_MS = 60 * 60 * 1000;
+const REMIND_AFTER_MS = 15 * 60 * 1000;
 const BANDS = [[45, "#2b44c7"], [60, "#f08a3c"], [Infinity, "#e8503a"]];   // cobalt until warm, orange, then red when too hot
 const tempColor = t => t == null ? "#6a73a6" : BANDS.find(([lim]) => t < lim)[1];
 const $ = id => document.getElementById(id);
@@ -435,7 +435,7 @@ function render(d) {
   $("pct").textContent = Math.round(Math.min(1, ml / GOAL_ML) * 100);
   water.setLevel(ml / GOAL_ML);
   // the figure shows how things stand: asleep with no coaster, sparkling at the goal, keeping a hot
-  // drink at arm's length, thirsty after an hour without a sip, otherwise drinking
+  // drink at arm's length, thirsty after 15 minutes without a sip, otherwise drinking
   const hot = online && !cupOff && temp != null && temp > drinkC + 1;
   const mood = !online ? "asleep" : ml >= GOAL_ML ? "goal" : hot ? "hot" : Date.now() - lastDrinkMs > REMIND_AFTER_MS ? "thirsty" : "sip";
   const fig = $("figure");
