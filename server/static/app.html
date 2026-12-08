@@ -361,8 +361,21 @@ function toast(msg) {
   toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
 }
 
+// A line is spoken from a recording in server/voice when there is one, otherwise by the phone's own voice.
+const clip = new Audio();          // one element: phones only let a page play sound on an element the user has started once
+let speaking = Promise.resolve();  // lines wait for the one before
+const voiceFile = text => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".mp3";
+console.assert(voiceFile("Hot chocolate o'clock!") === "hot-chocolate-o-clock.mp3");
 function speak(text) {
-  if ($("voice").getAttribute("aria-checked") !== "true" || !("speechSynthesis" in window)) return;
+  if ($("voice").getAttribute("aria-checked") !== "true") return;
+  speaking = speaking.then(() => new Promise(done => {
+    clip.onended = done;
+    clip.src = "/voice/" + voiceFile(text);
+    clip.play().catch(() => { speakBuiltIn(text); done(); });
+  }));
+}
+function speakBuiltIn(text) {
+  if (!("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "en-GB";
   const v = bestVoice(speechSynthesis.getVoices());
@@ -411,7 +424,8 @@ function render(d) {
   $("sub").textContent = sub;
 
   if (d.eta_min != null && !spokeCountdown) {
-    speak(`Too hot for now. About ${Math.max(1, Math.ceil(d.eta_min))} minutes.`);
+    const min = Math.max(1, Math.ceil(d.eta_min));
+    speak(`Too hot for now. About ${min} minute${min > 1 ? "s" : ""}.`);
     spokeCountdown = true;
   }
   if (d.eta_min == null && !(temp > drinkC + 1)) spokeCountdown = false;
@@ -469,8 +483,7 @@ async function pollEvents() {
         lastDrinkMs = ev.t * 1000;
         showLastDrink(ev);
         gulp();
-        const total = Math.round((latest && latest.intake_ml) || 0);
-        speak(ev.type === "emptied" ? "Cup empty." : `Nice. ${Math.round(ev.ml)} millilitres. ${total} today.`);
+        speak(ev.type === "emptied" ? "Cup empty." : "Nice sip!");
       }
       if (ev.type === "refill") speak("Refilled.");
     }

@@ -32,6 +32,7 @@ Endpoints
 
     GET    /api/songs                                     audio files in server/music, the app's playlist
     GET    /music/<file>                                  one of those files (supports Range, so seeking works)
+    GET    /voice/<name>.mp3                              a recorded line for the app to speak, from server/voice
     POST   /api/songs?name=<file name>                    add a song from the app; the body is the audio file
 
 Phone app: http://<this machine's IP>:8000/app  (needs paho-mqtt for the control buttons)
@@ -62,6 +63,7 @@ EXPERIMENT_HTML = HERE / "static" / "experiment.html"
 APP_HTML = HERE / "static" / "app.html"
 BROKER = "localhost"
 MUSIC_DIR = HERE / "music"
+VOICE_DIR = HERE / "voice"   # optional recordings of the app's spoken lines; without one the phone's own voice is used
 MAX_SONG_BYTES = 40 * 1024 * 1024
 AUDIO_TYPES = {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".aac": "audio/aac", ".wav": "audio/wav", ".ogg": "audio/ogg", ".flac": "audio/flac"}
 HOST, PORT = "0.0.0.0", 8000
@@ -631,6 +633,11 @@ class Handler(BaseHTTPRequestHandler):
             elif url.path == "/api/experiments.csv":
                 self.send(200, experiments_csv(params).encode(), "text/csv; charset=utf-8",
                           {"Content-Disposition": 'attachment; filename="experiments.csv"'})
+            elif url.path.startswith("/voice/"):
+                name = url.path[len("/voice/"):]
+                if not re.fullmatch(r"[a-z0-9-]+\.mp3", name) or not (VOICE_DIR / name).is_file():   # plain names only, so no path can escape the folder
+                    raise ApiError(404, "no such recording")
+                self.send(200, (VOICE_DIR / name).read_bytes(), "audio/mpeg")
             elif url.path in GET_ROUTES:
                 self.send_json(200, GET_ROUTES[url.path](params))
             else:

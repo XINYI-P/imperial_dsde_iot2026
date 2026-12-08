@@ -20,6 +20,7 @@ report/*.blg
 report/*.out
 report/main.pdf
 server/music/
+server/voice/
 
 # report is written outside the repository
 report/
