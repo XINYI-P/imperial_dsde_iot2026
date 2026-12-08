@@ -303,11 +303,12 @@ void musicLoop() {
 
 const uint8_t SMILE[8] = {0x3C, 0x42, 0xA5, 0x81, 0xA5, 0x99, 0x42, 0x3C};
 
-void drawSmile() {
+void drawSmile(uint16_t color) {
   for (int r = 0; r < 8; r++)
     for (int c = 0; c < 8; c++)
-      if ((SMILE[r] >> (7 - c)) & 1) matrix.drawPixel(c, r, matrix.Color(0x82, 0xa0, 0x7f));
+      if ((SMILE[r] >> (7 - c)) & 1) matrix.drawPixel(c, r, color);
 }
+void drawSmile() { drawSmile(matrix.Color(0x82, 0xa0, 0x7f)); }
 
 void drawNumber(int n, uint16_t color) {
   n = constrain(n, 1, 99);
@@ -387,7 +388,7 @@ void flashLoop() {
   if (on == shown) return;                          // redraw only when it changes
   shown = on;
   matrix.fillScreen(0);
-  if (on) drawSmile();
+  if (on) drawSmile(matrix.Color(255, 255, 255));   // white while it flashes: the brightest it can be
   matrix.show();
 }
 
