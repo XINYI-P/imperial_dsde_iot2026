@@ -37,6 +37,7 @@
   #water { position: absolute; inset: 0; width: 100%; height: 100%; }
   .today > div { position: relative; }
   .today .label { color: inherit; opacity: 0.75; }
+  .toprow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
   .today .pct { font-size: 84px; line-height: 0.95; margin-top: 6px; }
   .today .pct small { font-size: 40px; }
   .today .ml { font-size: 15px; margin-top: 4px; }
@@ -187,7 +188,7 @@
 
   <div class="card today" id="today">
     <canvas id="water" aria-hidden="true"></canvas>
-    <div class="label num" id="lastDrink">Today</div>
+    <div class="label num toprow"><span id="lastDrink">Today</span><span id="outside"></span></div>
     <div class="pct hand num"><span id="pct">0</span><small>%</small></div>
     <div class="ml num"><b id="intake">--</b> of <span id="goalMl">2000</span> ml</div>
     <div class="bar"><i id="intakeBar"></i></div>
@@ -233,7 +234,6 @@
     <div>
       <div class="label" id="tempLabel">Drink temperature</div>
       <div class="temp num" id="temp">--<sup>°C</sup></div>
-      <div class="label num" id="outside"></div>
     </div>
     <div class="text">
       <div class="state hand" id="state">Waiting for the coaster</div>
@@ -324,6 +324,12 @@ const WEATHER_BANDS = [
   [30, 2600, "It is hot out there. Be a cactus later, drink now!"],
   [Infinity, 2900, "It is roasting outside! Drink up before you turn into a raisin."],
 ];
+// WMO weather codes, as Open-Meteo reports them: [codes up to this, icon]
+const WEATHER_ICONS = [[0, "☀️"], [1, "🌤️"], [2, "⛅"], [3, "☁️"], [48, "🌫️"], [57, "🌦️"], [67, "🌧️"], [77, "🌨️"], [82, "🌧️"], [86, "🌨️"], [99, "⛈️"]];
+function weatherIcon(code) {
+  return code == null ? "" : (WEATHER_ICONS.find(i => code <= i[0]) || ["", ""])[1] + " ";
+}
+console.assert(weatherIcon(0) === "☀️ " && weatherIcon(3) === "☁️ " && weatherIcon(61) === "🌧️ " && weatherIcon(95) === "⛈️ " && weatherIcon(null) === "");
 function weatherBand(feelsLikeC) {
   return WEATHER_BANDS.find(b => feelsLikeC < b[0]);
 }
@@ -428,7 +434,7 @@ async function pollWeather() {
   try {
     const w = weather = (await api("/api/weather?minutes=1")).latest;
     if (w && w.apparent_temperature != null) { GOAL_ML = weatherBand(w.apparent_temperature)[1]; $("goalMl").textContent = GOAL_ML; }
-    if (w) $("outside").textContent = `Outside ${w.temperature_2m.toFixed(0)} °C · ${w.relative_humidity_2m.toFixed(0)} % humidity`;
+    if (w) $("outside").textContent = `${weatherIcon(w.weather_code)}Outside ${w.temperature_2m.toFixed(0)} °C · ${w.relative_humidity_2m.toFixed(0)} % humidity`;
   } catch (e) {}                                     // no weather yet: leave the line as it is
 }
 

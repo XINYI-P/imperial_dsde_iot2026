@@ -82,7 +82,7 @@ DETECT_EVERY_S = 5
 
 # Outdoor weather, second data source. Open-Meteo needs no key; set the coordinates to where the coaster is.
 LATITUDE, LONGITUDE = 51.4988, -0.1749
-WEATHER_FIELDS = ["temperature_2m", "relative_humidity_2m", "apparent_temperature", "precipitation", "wind_speed_10m"]
+WEATHER_FIELDS = ["temperature_2m", "relative_humidity_2m", "apparent_temperature", "precipitation", "wind_speed_10m", "weather_code"]
 WEATHER_URL = (f"https://api.open-meteo.com/v1/forecast?latitude={LATITUDE}&longitude={LONGITUDE}"
                "&current=" + ",".join(WEATHER_FIELDS))
 WEATHER_EVERY_S = 600      # the service updates every 15 minutes
@@ -156,10 +156,12 @@ def init_db():
         );
         CREATE TABLE IF NOT EXISTS weather (
             server_ts REAL NOT NULL, temperature_2m REAL, relative_humidity_2m REAL,
-            apparent_temperature REAL, precipitation REAL, wind_speed_10m REAL
+            apparent_temperature REAL, precipitation REAL, wind_speed_10m REAL, weather_code REAL
         );
         """
     )
+    if "weather_code" not in [r["name"] for r in con.execute("PRAGMA table_info(weather)")]:   # database made before this column
+        con.execute("ALTER TABLE weather ADD COLUMN weather_code REAL")
     con.commit()
     con.close()
 
@@ -459,7 +461,7 @@ def detector_loop():
 def fetch_weather():
     with urllib.request.urlopen(WEATHER_URL, timeout=10) as r:
         current = json.load(r)["current"]
-    execute("INSERT INTO weather VALUES (?, ?, ?, ?, ?, ?)", [time.time()] + [current.get(f) for f in WEATHER_FIELDS])
+    execute("INSERT INTO weather VALUES (" + ", ".join("?" * (1 + len(WEATHER_FIELDS))) + ")", [time.time()] + [current.get(f) for f in WEATHER_FIELDS])
 
 
 def weather_loop():
