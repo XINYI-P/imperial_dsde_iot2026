@@ -13,7 +13,7 @@
 //   e        save the current reading as the empty-cup weight
 //   r        reset today's intake
 //   p        print status
-//   s        show the smiley for 5 s, flashing as it does when a drink is ready (display test)
+//   s        flash white as when a drink is ready: for 5 s, or with a glass on until it is lifted (display test)
 //   d 55     drinkable temperature in C (saved)
 //   b 30     matrix brightness 1-80 (saved)
 //   m 34567654 1 7   music from the phone app: 8 band levels 0-8, 1 on a beat, then how intense
@@ -303,12 +303,11 @@ void musicLoop() {
 
 const uint8_t SMILE[8] = {0x3C, 0x42, 0xA5, 0x81, 0xA5, 0x99, 0x42, 0x3C};
 
-void drawSmile(uint16_t color) {
+void drawSmile() {
   for (int r = 0; r < 8; r++)
     for (int c = 0; c < 8; c++)
-      if ((SMILE[r] >> (7 - c)) & 1) matrix.drawPixel(c, r, color);
+      if ((SMILE[r] >> (7 - c)) & 1) matrix.drawPixel(c, r, matrix.Color(0x82, 0xa0, 0x7f));
 }
-void drawSmile() { drawSmile(matrix.Color(0x82, 0xa0, 0x7f)); }
 
 void drawNumber(int n, uint16_t color) {
   n = constrain(n, 1, 99);
@@ -370,7 +369,7 @@ void trackCooling(bool cupOn) {
   }
 }
 
-// A new smiley (drink just ready, or the s command) flashes until the glass is lifted, so it is noticed across a room.
+// A new smiley (drink just ready, or the s command) starts with the whole matrix flashing white until the glass is lifted, so it is noticed across a room.
 // With no glass on (the s test) it flashes for as long as the smiley lasts. A drink nobody collects stops flashing after 10 minutes.
 // Three flashes a second and no faster: quicker flashing can trigger seizures in people with photosensitive epilepsy.
 const unsigned long FLASH_HALF_MS = 166, FLASH_MAX_MS = 600000;
@@ -387,8 +386,10 @@ void flashLoop() {
   int on = (millis() / FLASH_HALF_MS) % 2;
   if (on == shown) return;                          // redraw only when it changes
   shown = on;
-  matrix.fillScreen(0);
-  if (on) drawSmile(matrix.Color(255, 255, 255));   // white while it flashes: the brightest it can be
+  // All 64 LEDs in white. White drives every colour of every LED, so above brightness 40 it is dimmed to keep
+  // the matrix within what a USB port can supply (64 LEDs x 60 mA x 40/255 is about 0.6 A).
+  int level = brightness > 40 ? 255 * 40 / brightness : 255;
+  matrix.fillScreen(on ? matrix.Color(level, level, level) : 0);
   matrix.show();
 }
 
