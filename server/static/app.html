@@ -365,8 +365,16 @@ function speak(text) {
   if ($("voice").getAttribute("aria-checked") !== "true" || !("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "en-GB";
+  const v = bestVoice(speechSynthesis.getVoices());
+  if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
+// The default voice is often the most robotic one installed: prefer a downloaded high-quality English voice, then Google's.
+function bestVoice(voices) {
+  const score = v => (/premium|enhanced|natural/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 2 : 0) + (v.lang.replace("_", "-") === "en-GB" ? 1 : 0);
+  return voices.filter(v => /^en/i.test(v.lang)).sort((x, y) => score(y) - score(x))[0];
+}
+console.assert(bestVoice([{ name: "Anna", lang: "de-DE" }, { name: "Daniel", lang: "en-GB" }, { name: "Samantha (Enhanced)", lang: "en-US" }]).name === "Samantha (Enhanced)" && bestVoice([{ name: "Anna", lang: "de-DE" }]) === undefined);
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
