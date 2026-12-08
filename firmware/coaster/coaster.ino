@@ -13,7 +13,7 @@
 //   e        save the current reading as the empty-cup weight
 //   r        reset today's intake
 //   p        print status
-//   s        show the smiley for 5 s (display test)
+//   s        show the smiley for 5 s, flashing at first as it does when a drink is ready (display test)
 //   d 55     drinkable temperature in C (saved)
 //   b 30     matrix brightness 1-80 (saved)
 //   m 34567654 1 7   music from the phone app: 8 band levels 0-8, 1 on a beat, then how intense
@@ -91,6 +91,7 @@ int histLen = 0, histPos = 0;
 unsigned long lastHist = 0, smileUntil = 0;
 bool wasHot = false;
 unsigned long musicUntil = 0;   // the phone app is streaming music bars until then
+unsigned long flashUntil = 0;   // the smiley is flashing until then
 // Music mode drives every LED, so it is brighter than the status display but still capped for a USB port:
 // simulated LED current at this level is at most 0.2 A on average and 0.6 A in the brightest frame.
 const uint8_t MUSIC_BRIGHTNESS = 64;
@@ -368,6 +369,27 @@ void trackCooling(bool cupOn) {
   }
 }
 
+// Each new smiley (drink just ready, or the s command) flashes for its first 3 s so it is noticed across a room.
+// Three flashes a second and no faster: quicker flashing can trigger seizures in people with photosensitive epilepsy.
+const unsigned long FLASH_MS = 3000, FLASH_HALF_MS = 166;
+void flashLoop() {
+  static unsigned long seenSmile = 0;
+  static int shown = -1;
+  if (smileUntil != seenSmile) { seenSmile = smileUntil; flashUntil = millis() + FLASH_MS; }
+  if ((long)(musicUntil - millis()) > 0) { shown = -1; return; }
+  if ((long)(flashUntil - millis()) <= 0) {
+    if (shown == 0) { drawSmile(); matrix.show(); }   // never end on a dark frame: the steady smiley follows
+    shown = -1;
+    return;
+  }
+  int on = (millis() / FLASH_HALF_MS) % 2;
+  if (on == shown) return;                          // redraw only when it changes
+  shown = on;
+  matrix.fillScreen(0);
+  if (on) drawSmile();
+  matrix.show();
+}
+
 // Priority: smiley when the drink just became drinkable, countdown while it is hot,
 // the drink temperature while a cup is on, otherwise the intake ring.
 void drawIdle() {
@@ -375,6 +397,7 @@ void drawIdle() {
   bool cupOn = hxFactor == 0 || (!isnan(weightNow) && weightNow > LIFTED_BELOW_G);
   trackCooling(cupOn);
   if ((long)(musicUntil - millis()) > 0) return;   // music bars own the matrix while they stream
+  if ((long)(flashUntil - millis()) > 0) return;   // and flashLoop while the smiley flashes
   matrix.fillScreen(0);
   float mins = wasHot ? minutesToDrink(waterEst) : -1;
   etaMin = mins >= 0 ? mins : NAN;
@@ -671,6 +694,7 @@ void loop() {
   handleSerial();
   readScale();
   musicLoop();
+  flashLoop();
 
   if (millis() - lastSend >= SEND_MS) {
     lastSend = millis();
