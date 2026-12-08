@@ -373,7 +373,9 @@ async function api(path, opts) {
 }
 
 function render(d) {
-  const temp = d.water_est_c ?? d.ir_object_c;   // the coaster's estimate of the drink; the wall reading until it has one
+  const cupOff = d.weight_g != null && d.weight_g < 20;
+  // the coaster's estimate of the drink; the wall reading until it has one; nothing without a glass (the sensor then reads the room)
+  const temp = cupOff ? null : d.water_est_c ?? d.ir_object_c;
   $("tempLabel").textContent = d.water_est_c != null ? "Drink temperature" : "Cup temperature";
   const online = d.online;
   $("hero").classList.toggle("stale", !online);
@@ -381,10 +383,9 @@ function render(d) {
   $("temp").innerHTML = (temp == null ? "--" : temp.toFixed(1)) + "<sup>°C</sup>";
 
   const drinkC = d.drink_c ?? 60;
-  const cupOff = d.weight_g != null && d.weight_g < 20;
   let state = "", sub = "";
   if (!online) state = "Waiting for the coaster";
-  else if (cupOff) state = "No cup";
+  else if (cupOff) state = "Place your glass";
   else if (d.eta_min != null) {
     state = `Ready in about ${Math.max(1, Math.ceil(d.eta_min))} min`;
     sub = `Too hot · drinkable at ${drinkC.toFixed(0)} °C`;
