@@ -13,7 +13,7 @@
 //   e        save the current reading as the empty-cup weight
 //   r        reset today's intake
 //   p        print status
-//   s        show the smiley for 5 s, flashing at first as it does when a drink is ready (display test)
+//   s        show the smiley for 5 s, flashing as it does when a drink is ready (display test)
 //   d 55     drinkable temperature in C (saved)
 //   b 30     matrix brightness 1-80 (saved)
 //   m 34567654 1 7   music from the phone app: 8 band levels 0-8, 1 on a beat, then how intense
@@ -91,7 +91,7 @@ int histLen = 0, histPos = 0;
 unsigned long lastHist = 0, smileUntil = 0;
 bool wasHot = false;
 unsigned long musicUntil = 0;   // the phone app is streaming music bars until then
-unsigned long flashUntil = 0;   // the smiley is flashing until then
+bool flashing = false;          // the smiley is flashing: flashLoop owns the matrix
 // Music mode drives every LED, so it is brighter than the status display but still capped for a USB port:
 // simulated LED current at this level is at most 0.2 A on average and 0.6 A in the brightest frame.
 const uint8_t MUSIC_BRIGHTNESS = 64;
@@ -369,19 +369,20 @@ void trackCooling(bool cupOn) {
   }
 }
 
-// Each new smiley (drink just ready, or the s command) flashes for its first 3 s so it is noticed across a room.
+// A new smiley (drink just ready, or the s command) flashes until the glass is lifted, so it is noticed across a room.
+// With no glass on (the s test) it flashes for as long as the smiley lasts. A drink nobody collects stops flashing after 10 minutes.
 // Three flashes a second and no faster: quicker flashing can trigger seizures in people with photosensitive epilepsy.
-const unsigned long FLASH_MS = 3000, FLASH_HALF_MS = 166;
+const unsigned long FLASH_HALF_MS = 166, FLASH_MAX_MS = 600000;
 void flashLoop() {
-  static unsigned long seenSmile = 0;
+  static unsigned long seenSmile = 0, started = 0;
+  static bool withGlass = false;
   static int shown = -1;
-  if (smileUntil != seenSmile) { seenSmile = smileUntil; flashUntil = millis() + FLASH_MS; }
-  if ((long)(musicUntil - millis()) > 0) { shown = -1; return; }
-  if ((long)(flashUntil - millis()) <= 0) {
-    if (shown == 0) { drawSmile(); matrix.show(); }   // never end on a dark frame: the steady smiley follows
-    shown = -1;
-    return;
-  }
+  bool glassOn = hxFactor != 0 && !isnan(weightNow) && weightNow > LIFTED_BELOW_G;
+  if (smileUntil != seenSmile) { seenSmile = smileUntil; flashing = true; withGlass = glassOn; started = millis(); }
+  if (flashing && withGlass && !glassOn) { flashing = false; smileUntil = seenSmile = millis(); }   // picked up: the smiley has done its job
+  if (flashing && !withGlass && (long)(smileUntil - millis()) <= 0) flashing = false;
+  if (flashing && millis() - started > FLASH_MAX_MS) flashing = false;
+  if (!flashing || (long)(musicUntil - millis()) > 0) { shown = -1; return; }
   int on = (millis() / FLASH_HALF_MS) % 2;
   if (on == shown) return;                          // redraw only when it changes
   shown = on;
@@ -397,7 +398,7 @@ void drawIdle() {
   bool cupOn = hxFactor == 0 || (!isnan(weightNow) && weightNow > LIFTED_BELOW_G);
   trackCooling(cupOn);
   if ((long)(musicUntil - millis()) > 0) return;   // music bars own the matrix while they stream
-  if ((long)(flashUntil - millis()) > 0) return;   // and flashLoop while the smiley flashes
+  if (flashing) return;                            // and flashLoop while the smiley flashes
   matrix.fillScreen(0);
   float mins = wasHot ? minutesToDrink(waterEst) : -1;
   etaMin = mins >= 0 ? mins : NAN;
